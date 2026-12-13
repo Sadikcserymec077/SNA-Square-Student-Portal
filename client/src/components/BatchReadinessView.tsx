@@ -182,7 +182,6 @@ export function BatchReadinessView({
               <tr>
                 <th className="px-4 py-3">Intern ID & Name</th>
                 <th className="px-4 py-3">GitHub</th>
-                <th className="px-4 py-3">OS & Specs</th>
                 <th className="px-4 py-3">Checklist Progress</th>
                 <th className="px-4 py-3">Need Help Notes</th>
                 <th className="px-4 py-3">Documents</th>
@@ -247,17 +246,6 @@ export function BatchReadinessView({
                         </a>
                       ) : (
                         <span className="text-slate-400">—</span>
-                      )}
-                    </td>
-
-                    <td className="px-4 py-3.5 text-slate-700">
-                      <div className="font-medium">
-                        {student.primaryOs || "—"}
-                      </div>
-                      {student.laptopSpecs && (
-                        <div className="max-w-[200px] truncate text-[11px] text-slate-500">
-                          {student.laptopSpecs}
-                        </div>
                       )}
                     </td>
 

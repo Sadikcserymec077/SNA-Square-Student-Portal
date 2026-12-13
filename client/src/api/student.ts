@@ -1,6 +1,5 @@
 import {
   ChecklistStatus,
-  OperatingSystem,
   StudentChecklistResponse,
   StudentOnboardingProfile,
 } from "../types/auth";
@@ -14,8 +13,6 @@ export interface OnboardingPayload {
   graduationYear: number;
   githubUsername: string;
   linkedinUrl: string;
-  primaryOs: OperatingSystem;
-  laptopSpecs: string;
   ndaAccepted: true;
 }
 

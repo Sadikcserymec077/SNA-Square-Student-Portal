@@ -66,12 +66,13 @@ export const onboardingUpdateSchema = z
           url.startsWith("https://linkedin.com/in/"),
         "LinkedIn URL must start with https://www.linkedin.com/in/ or https://linkedin.com/in/"
       ),
-    primaryOs: z.nativeEnum(OperatingSystem),
+    primaryOs: z.nativeEnum(OperatingSystem).optional(),
     laptopSpecs: z
       .string()
       .trim()
       .min(3, "Laptop specifications are required")
-      .max(250),
+      .max(250)
+      .optional(),
     ndaAccepted: z.literal(true, {
       errorMap: () => ({
         message: "You must accept the Internship Code of Conduct & NDA",

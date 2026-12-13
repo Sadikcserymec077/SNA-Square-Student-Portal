@@ -108,8 +108,10 @@ export async function completeStudentOnboarding(
         graduationYear: input.graduationYear,
         githubUsername: input.githubUsername,
         linkedinUrl: input.linkedinUrl,
-        primaryOs: input.primaryOs,
-        laptopSpecs: input.laptopSpecs,
+        ...(input.primaryOs !== undefined ? { primaryOs: input.primaryOs } : {}),
+        ...(input.laptopSpecs !== undefined
+          ? { laptopSpecs: input.laptopSpecs }
+          : {}),
         ndaAcceptedAt: now,
         ndaVersion: NDA_VERSION,
         onboardingCompleted: true,

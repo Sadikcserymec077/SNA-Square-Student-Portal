@@ -181,10 +181,6 @@ export function StudentReadinessPage() {
               <span className="font-medium">GitHub:</span>{" "}
               {profile?.githubUsername || "—"}
             </div>
-            <div>
-              <span className="font-medium">OS:</span>{" "}
-              {profile?.primaryOs || "—"}
-            </div>
           </div>
         </div>
       </div>

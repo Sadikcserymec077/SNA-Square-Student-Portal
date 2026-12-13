@@ -19,7 +19,6 @@ import {
   updateOnboardingRequest,
 } from "../../api/student";
 import { useAuth } from "../../context/AuthContext";
-import { OperatingSystem } from "../../types/auth";
 
 const GITHUB_REGEX = /^[a-zA-Z0-9](?:[a-zA-Z0-9]|-(?=[a-zA-Z0-9])){0,38}$/;
 const PHONE_REGEX = /^\d{10,15}$/;
@@ -44,8 +43,6 @@ export function StudentOnboardingPage() {
   // Step 2
   const [githubUsername, setGithubUsername] = useState("");
   const [linkedinUrl, setLinkedinUrl] = useState("");
-  const [primaryOs, setPrimaryOs] = useState<OperatingSystem>("WINDOWS");
-  const [laptopSpecs, setLaptopSpecs] = useState("");
 
   const [hasResume, setHasResume] = useState(false);
   const [resumeOriginalName, setResumeOriginalName] = useState<string | null>(
@@ -74,8 +71,6 @@ export function StudentOnboardingPage() {
           setGraduationYear(String(profile.graduationYear));
         if (profile.githubUsername) setGithubUsername(profile.githubUsername);
         if (profile.linkedinUrl) setLinkedinUrl(profile.linkedinUrl);
-        if (profile.primaryOs) setPrimaryOs(profile.primaryOs);
-        if (profile.laptopSpecs) setLaptopSpecs(profile.laptopSpecs);
         setHasResume(profile.hasResume);
         setResumeOriginalName(profile.resumeOriginalName);
         setHasCollegeId(profile.hasCollegeId);
@@ -121,10 +116,9 @@ export function StudentOnboardingPage() {
     () =>
       githubValid &&
       linkedinValid &&
-      laptopSpecs.trim().length >= 3 &&
       hasResume &&
       hasCollegeId,
-    [githubValid, linkedinValid, laptopSpecs, hasResume, hasCollegeId]
+    [githubValid, linkedinValid, hasResume, hasCollegeId]
   );
 
   const handleUpload = async (
@@ -196,8 +190,6 @@ export function StudentOnboardingPage() {
         graduationYear: Number(graduationYear),
         githubUsername: githubUsername.trim(),
         linkedinUrl: linkedinUrl.trim(),
-        primaryOs,
-        laptopSpecs: laptopSpecs.trim(),
         ndaAccepted: true,
       });
 
@@ -475,39 +467,6 @@ export function StudentOnboardingPage() {
                         https://linkedin.com/in/
                       </p>
                     )}
-                  </div>
-                </div>
-
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700">
-                      Operating System
-                    </label>
-                    <select
-                      value={primaryOs}
-                      onChange={(e) =>
-                        setPrimaryOs(e.target.value as OperatingSystem)
-                      }
-                      className="mt-1 block w-full rounded-lg border border-slate-300 bg-white px-3 py-2 text-sm focus:border-[#1D4ED8] focus:outline-none"
-                    >
-                      <option value="WINDOWS">Windows</option>
-                      <option value="MACOS">macOS</option>
-                      <option value="LINUX">Linux</option>
-                    </select>
-                  </div>
-
-                  <div>
-                    <label className="block text-xs font-medium text-slate-700">
-                      Laptop Specs
-                    </label>
-                    <input
-                      type="text"
-                      required
-                      value={laptopSpecs}
-                      onChange={(e) => setLaptopSpecs(e.target.value)}
-                      placeholder="e.g. 16GB RAM, Core i7, 512GB SSD"
-                      className="mt-1 block w-full rounded-lg border border-slate-300 px-3 py-2 text-sm focus:border-[#1D4ED8] focus:outline-none"
-                    />
                   </div>
                 </div>
 
