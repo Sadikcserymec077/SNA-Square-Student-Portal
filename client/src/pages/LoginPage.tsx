@@ -94,9 +94,9 @@ export function LoginPage() {
         <img
           src="/images/login-visual.jpg"
           alt="Software development screen"
-          className="absolute inset-0 h-full w-full object-cover opacity-35"
+          className="absolute inset-0 h-full w-full object-cover opacity-45"
         />
-        <div className="absolute inset-0 bg-gradient-to-br from-[#0F172A]/95 via-[#0F172A]/85 to-[#1E293B]/80" />
+        <div className="absolute inset-0 bg-gradient-to-t from-[#0F172A]/95 via-[#0F172A]/85 to-[#0F172A]/75" />
 
         <div className="relative z-10 flex items-center gap-3">
           <div className="flex h-10 w-10 items-center justify-center rounded-xl bg-[#1D4ED8] text-sm font-bold text-white shadow-sm">
@@ -116,19 +116,50 @@ export function LoginPage() {
           initial={{ opacity: 0, y: 12 }}
           animate={{ opacity: 1, y: 0 }}
           transition={{ duration: 0.35, ease: [0.22, 1, 0.36, 1] }}
-          className="relative z-10 max-w-md"
+          className="relative z-10 max-w-md space-y-6"
         >
-          <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-teal-200">
-            <span className="h-1.5 w-1.5 rounded-full bg-[#0D9488]" />
-            <span>Bengaluru Engineering Cohorts</span>
+          <div>
+            <div className="inline-flex items-center gap-2 rounded-full border border-white/15 bg-white/10 px-3 py-1 text-xs font-medium text-teal-200">
+              <span className="h-1.5 w-1.5 rounded-full bg-[#0D9488]" />
+              <span>3-Month Internship Program</span>
+            </div>
+            <h2 className="mt-4 font-display text-3xl font-bold leading-tight text-white">
+              Your Cohort Workspace
+            </h2>
+            <p className="mt-2.5 text-sm leading-relaxed text-slate-300">
+              Everything for your cohort in one place — classes, code reviews,
+              attendance, and project milestones with Bengaluru mentors.
+            </p>
           </div>
-          <h2 className="mt-4 font-display text-3xl font-bold leading-snug text-white">
-            Real-world engineering internships, guided from Day 1.
-          </h2>
-          <p className="mt-3 text-sm leading-relaxed text-slate-300">
-            Access daily live sessions, submit pull requests, review mentor
-            feedback, and track your certification milestones in one workspace.
-          </p>
+
+          <div className="space-y-2.5">
+            {[
+              {
+                tag: "Month 1",
+                title: "AI-Based Web Development",
+              },
+              {
+                tag: "Month 2",
+                title: "Manual QA & Playwright Automation",
+              },
+              {
+                tag: "Month 3",
+                title: "Load Testing & Live Project Sprint",
+              },
+            ].map((track) => (
+              <div
+                key={track.tag}
+                className="flex items-center justify-between rounded-xl border border-white/10 bg-white/5 px-4 py-2.5 backdrop-blur-xs"
+              >
+                <span className="text-xs font-semibold text-teal-300">
+                  {track.tag}
+                </span>
+                <span className="text-sm font-medium text-slate-100">
+                  {track.title}
+                </span>
+              </div>
+            ))}
+          </div>
         </motion.div>
 
         <div className="relative z-10 text-xs text-slate-400">
