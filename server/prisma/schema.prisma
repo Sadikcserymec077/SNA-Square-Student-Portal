@@ -1,0 +1,596 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider  = "postgresql"
+  url       = env("DATABASE_URL")
+  directUrl = env("DIRECT_URL")
+}
+
+enum Role {
+  ADMIN
+  MENTOR
+  STUDENT
+}
+
+enum BatchStatus {
+  UPCOMING
+  ACTIVE
+  COMPLETED
+}
+
+enum OperatingSystem {
+  WINDOWS
+  MACOS
+  LINUX
+}
+
+enum ChecklistStatus {
+  NOT_STARTED
+  COMPLETED
+  NEED_HELP
+}
+
+enum LiveSessionStatus {
+  SCHEDULED
+  LIVE
+  COMPLETED
+  CANCELLED
+}
+
+enum AssignmentType {
+  WEEKLY_TASK
+  MILESTONE_PROJECT
+}
+
+enum SubmissionStatus {
+  SUBMITTED
+  LATE
+  CHANGES_REQUESTED
+  GRADED
+}
+
+enum AttendanceStatus {
+  PRESENT
+  ABSENT
+  LATE
+  EXCUSED
+}
+
+enum LeaveStatus {
+  PENDING
+  APPROVED
+  REJECTED
+}
+
+enum DoubtStatus {
+  OPEN
+  IN_PROGRESS
+  RESOLVED
+}
+
+enum VivaStatus {
+  OPEN
+  BOOKED
+  COMPLETED
+  CANCELLED
+}
+
+enum SquadRole {
+  WEB_DEV
+  QA_AUTOMATION
+  PERFORMANCE
+  FULL_STACK
+}
+
+model User {
+  id                  String    @id @default(uuid()) @db.Uuid
+  internId            String?   @unique
+  fullName            String
+  email               String    @unique
+  passwordHash        String
+  role                Role
+  isActive            Boolean   @default(true)
+  mustChangePassword  Boolean   @default(true)
+  failedLoginAttempts Int       @default(0)
+  lockedUntil         DateTime?
+  batchId             String?   @db.Uuid
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  batch              Batch?                     @relation(fields: [batchId], references: [id], onDelete: SetNull)
+  refreshTokens      RefreshToken[]
+  studentProfile     StudentProfile?
+  auditLogs          AuditLog[]                 @relation("AuditActor")
+  assignedBatches    BatchMentor[]
+  checklistProgress  StudentChecklistProgress[]
+  lessonProgress     LessonProgress[]
+  mentorLiveSessions LiveSession[]              @relation("MentorLiveSessions")
+  createdAssignments  Assignment[]               @relation("AssignmentCreator")
+  studentSubmissions  Submission[]               @relation("StudentSubmissions")
+  gradedSubmissions   Submission[]               @relation("SubmissionGrader")
+  attendanceRecords   AttendanceRecord[]         @relation("StudentAttendance")
+  markedAttendances   AttendanceRecord[]         @relation("AttendanceMarker")
+  leaveRequests       LeaveRequest[]             @relation("StudentLeaves")
+  reviewedLeaves      LeaveRequest[]             @relation("LeaveReviewer")
+  doubtTickets        DoubtTicket[]              @relation("StudentDoubts")
+  repliedDoubts       DoubtTicket[]              @relation("DoubtReplier")
+  announcements       Announcement[]             @relation("AnnouncementAuthor")
+  createdTests        PracticalTest[]            @relation("TestCreator")
+  practicalScores     PracticalTestScore[]       @relation("StudentPracticalScores")
+  gradedPractical     PracticalTestScore[]       @relation("PracticalGrader")
+  mentorVivaSlots     VivaSlot[]                 @relation("MentorVivaSlots")
+  studentVivaSlots    VivaSlot[]                 @relation("StudentVivaSlots")
+  squadMemberships    ProjectSquadMember[]
+  studentCertificates CertificateRecord[]        @relation("StudentCertificates")
+  issuedCertificates  CertificateRecord[]        @relation("CertificateIssuer")
+
+  @@index([batchId])
+  @@index([role])
+}
+
+model RefreshToken {
+  id        String    @id @default(uuid()) @db.Uuid
+  userId    String    @db.Uuid
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+  @@index([expiresAt])
+}
+
+model Batch {
+  id            String      @id @default(uuid()) @db.Uuid
+  code          String      @unique
+  name          String
+  githubOrgName String?
+  startDate     DateTime
+  endDate       DateTime
+  status        BatchStatus @default(UPCOMING)
+  createdAt     DateTime    @default(now())
+
+  students          User[]
+  mentors           BatchMentor[]
+  checklistItems    ChecklistItem[]
+  curriculumModules CurriculumModule[]
+  liveSessions      LiveSession[]
+  assignments       Assignment[]
+  attendanceRecords AttendanceRecord[]
+  leaveRequests     LeaveRequest[]
+  doubtTickets      DoubtTicket[]
+  announcements     Announcement[]
+  practicalTests    PracticalTest[]
+  vivaSlots         VivaSlot[]
+  projectSquads     ProjectSquad[]
+  certificates      CertificateRecord[]
+}
+
+model BatchMentor {
+  id         String   @id @default(uuid()) @db.Uuid
+  batchId    String   @db.Uuid
+  mentorId   String   @db.Uuid
+  assignedAt DateTime @default(now())
+
+  batch  Batch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  mentor User  @relation(fields: [mentorId], references: [id], onDelete: Cascade)
+
+  @@unique([batchId, mentorId])
+  @@index([batchId])
+  @@index([mentorId])
+}
+
+model StudentProfile {
+  id                    String           @id @default(uuid()) @db.Uuid
+  userId                String           @unique @db.Uuid
+  phone                 String?
+  city                  String?
+  collegeName           String?
+  degreeBranch          String?
+  graduationYear        Int?
+  githubUsername        String?
+  linkedinUrl           String?
+  primaryOs             OperatingSystem?
+  laptopSpecs           String?
+  resumeObjectKey       String?
+  resumeOriginalName    String?
+  collegeIdObjectKey    String?
+  collegeIdOriginalName String?
+  ndaAcceptedAt         DateTime?
+  ndaVersion            String?
+  onboardingCompleted   Boolean          @default(false)
+  updatedAt             DateTime         @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+model ChecklistItem {
+  id          String   @id @default(uuid()) @db.Uuid
+  batchId     String?  @db.Uuid
+  title       String
+  description String
+  helpUrl     String?
+  sortOrder   Int
+  isRequired  Boolean  @default(true)
+  createdAt   DateTime @default(now())
+
+  batch    Batch?                     @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  progress StudentChecklistProgress[]
+
+  @@index([batchId, sortOrder])
+}
+
+model StudentChecklistProgress {
+  id          String          @id @default(uuid()) @db.Uuid
+  userId      String          @db.Uuid
+  itemId      String          @db.Uuid
+  status      ChecklistStatus @default(NOT_STARTED)
+  studentNote String?         @db.VarChar(500)
+  updatedAt   DateTime        @updatedAt
+
+  user User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  item ChecklistItem @relation(fields: [itemId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, itemId])
+  @@index([userId])
+  @@index([itemId])
+  @@index([status])
+}
+
+model AuditLog {
+  id         String   @id @default(uuid()) @db.Uuid
+  actorId    String?  @db.Uuid
+  actorRole  String?
+  action     String
+  targetType String?
+  targetId   String?
+  ipAddress  String?
+  userAgent  String?
+  metadata   Json?
+  createdAt  DateTime @default(now())
+
+  actor User? @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([createdAt])
+  @@index([actorId])
+  @@index([action])
+}
+
+model CurriculumModule {
+  id          String   @id @default(uuid()) @db.Uuid
+  batchId     String   @db.Uuid
+  monthNumber Int
+  weekNumber  Int
+  title       String
+  description String?
+  sortOrder   Int
+  isPublished Boolean  @default(false)
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+
+  batch        Batch         @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  lessons      Lesson[]
+  assignments  Assignment[]
+  doubtTickets DoubtTicket[]
+
+  @@unique([batchId, weekNumber])
+  @@index([batchId, monthNumber])
+}
+
+model Lesson {
+  id             String   @id @default(uuid()) @db.Uuid
+  moduleId       String   @db.Uuid
+  dayNumber      Int
+  title          String
+  summary        String?
+  recordingUrl   String?
+  slidesUrl      String?
+  starterRepoUrl String?
+  resourceLinks  Json?
+  sortOrder      Int
+  isPublished    Boolean  @default(false)
+  createdAt      DateTime @default(now())
+  updatedAt      DateTime @updatedAt
+
+  module       CurriculumModule @relation(fields: [moduleId], references: [id], onDelete: Cascade)
+  progress     LessonProgress[]
+  liveSessions LiveSession[]
+
+  @@index([moduleId, sortOrder])
+}
+
+model LessonProgress {
+  id          String   @id @default(uuid()) @db.Uuid
+  userId      String   @db.Uuid
+  lessonId    String   @db.Uuid
+  completedAt DateTime @default(now())
+
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+  lesson Lesson @relation(fields: [lessonId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, lessonId])
+  @@index([lessonId])
+}
+
+model LiveSession {
+  id              String            @id @default(uuid()) @db.Uuid
+  batchId         String            @db.Uuid
+  lessonId        String?           @db.Uuid
+  mentorId        String?           @db.Uuid
+  title           String
+  description     String?
+  scheduledAt     DateTime
+  durationMinutes Int               @default(90)
+  meetingUrl      String
+  recordingUrl    String?
+  status          LiveSessionStatus @default(SCHEDULED)
+  createdAt       DateTime          @default(now())
+  updatedAt       DateTime          @updatedAt
+
+  batch  Batch   @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  lesson Lesson? @relation(fields: [lessonId], references: [id], onDelete: SetNull)
+  mentor User?   @relation("MentorLiveSessions", fields: [mentorId], references: [id], onDelete: SetNull)
+
+  @@index([batchId, scheduledAt])
+}
+
+model Assignment {
+  id                  String            @id @default(uuid()) @db.Uuid
+  batchId             String            @db.Uuid
+  moduleId            String?           @db.Uuid
+  title               String
+  description         String
+  type                AssignmentType    @default(WEEKLY_TASK)
+  githubClassroomUrl  String?
+  requireLiveUrl      Boolean           @default(false)
+  requireDemoVideo    Boolean           @default(false)
+  maxMarks            Int               @default(100)
+  dueAt               DateTime
+  allowLateSubmission Boolean           @default(true)
+  isPublished         Boolean           @default(false)
+  createdById         String            @db.Uuid
+  createdAt           DateTime          @default(now())
+  updatedAt           DateTime          @updatedAt
+
+  batch       Batch             @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  module      CurriculumModule? @relation(fields: [moduleId], references: [id], onDelete: SetNull)
+  createdBy   User              @relation("AssignmentCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  submissions Submission[]
+
+  @@index([batchId, dueAt])
+}
+
+model Submission {
+  id              String           @id @default(uuid()) @db.Uuid
+  assignmentId    String           @db.Uuid
+  studentId       String           @db.Uuid
+  prUrl           String
+  liveUrl         String?
+  demoVideoUrl    String?
+  studentNotes    String?
+  status          SubmissionStatus @default(SUBMITTED)
+  submissionCount Int              @default(1)
+  submittedAt     DateTime         @default(now())
+  lastUpdatedAt   DateTime         @updatedAt
+  marksObtained   Int?
+  rubricBreakdown Json?
+  mentorFeedback  String?
+  gradedById      String?          @db.Uuid
+  gradedAt        DateTime?
+
+  assignment Assignment           @relation(fields: [assignmentId], references: [id], onDelete: Cascade)
+  student    User                 @relation("StudentSubmissions", fields: [studentId], references: [id], onDelete: Cascade)
+  gradedBy   User?                @relation("SubmissionGrader", fields: [gradedById], references: [id], onDelete: SetNull)
+  revisions  SubmissionRevision[]
+
+  @@unique([assignmentId, studentId])
+  @@index([studentId, status])
+}
+
+model SubmissionRevision {
+  id            String   @id @default(uuid()) @db.Uuid
+  submissionId  String   @db.Uuid
+  versionNumber Int
+  prUrl         String
+  liveUrl       String?
+  demoVideoUrl  String?
+  studentNotes  String?
+  submittedAt   DateTime @default(now())
+
+  submission Submission @relation(fields: [submissionId], references: [id], onDelete: Cascade)
+
+  @@index([submissionId, versionNumber])
+}
+
+model AttendanceRecord {
+  id          String           @id @default(uuid()) @db.Uuid
+  batchId     String           @db.Uuid
+  studentId   String           @db.Uuid
+  sessionDate String
+  status      AttendanceStatus
+  markedById  String           @db.Uuid
+  updatedAt   DateTime         @updatedAt
+
+  batch    Batch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  student  User  @relation("StudentAttendance", fields: [studentId], references: [id], onDelete: Cascade)
+  markedBy User  @relation("AttendanceMarker", fields: [markedById], references: [id], onDelete: Restrict)
+
+  @@unique([batchId, studentId, sessionDate])
+  @@index([studentId, sessionDate])
+}
+
+model LeaveRequest {
+  id           String      @id @default(uuid()) @db.Uuid
+  batchId      String      @db.Uuid
+  studentId    String      @db.Uuid
+  fromDate     String
+  toDate       String
+  reason       String
+  status       LeaveStatus @default(PENDING)
+  reviewedById String?     @db.Uuid
+  reviewNote   String?
+  createdAt    DateTime    @default(now())
+  updatedAt    DateTime    @updatedAt
+
+  batch      Batch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  student    User  @relation("StudentLeaves", fields: [studentId], references: [id], onDelete: Cascade)
+  reviewedBy User? @relation("LeaveReviewer", fields: [reviewedById], references: [id], onDelete: SetNull)
+
+  @@index([batchId, status])
+  @@index([studentId])
+}
+
+model DoubtTicket {
+  id                  String      @id @default(uuid()) @db.Uuid
+  batchId             String      @db.Uuid
+  studentId           String      @db.Uuid
+  moduleId            String?     @db.Uuid
+  title               String
+  description         String
+  codeSnippet         String?
+  screenshotObjectKey String?
+  status              DoubtStatus @default(OPEN)
+  mentorReply         String?
+  repliedById         String?     @db.Uuid
+  isFaq               Boolean     @default(false)
+  resolvedAt          DateTime?
+  createdAt           DateTime    @default(now())
+  updatedAt           DateTime    @updatedAt
+
+  batch     Batch             @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  student   User              @relation("StudentDoubts", fields: [studentId], references: [id], onDelete: Cascade)
+  module    CurriculumModule? @relation(fields: [moduleId], references: [id], onDelete: SetNull)
+  repliedBy User?             @relation("DoubtReplier", fields: [repliedById], references: [id], onDelete: SetNull)
+
+  @@index([batchId, status])
+  @@index([batchId, isFaq])
+  @@index([studentId])
+}
+
+model Announcement {
+  id        String   @id @default(uuid()) @db.Uuid
+  batchId   String?  @db.Uuid
+  authorId  String   @db.Uuid
+  title     String
+  body      String
+  isPinned  Boolean  @default(false)
+  createdAt DateTime @default(now())
+
+  batch  Batch? @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  author User   @relation("AnnouncementAuthor", fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@index([batchId, isPinned, createdAt])
+}
+
+model PracticalTest {
+  id            String   @id @default(uuid()) @db.Uuid
+  batchId       String   @db.Uuid
+  weekNumber    Int
+  title         String
+  maxMarks      Int      @default(100)
+  scheduledDate String
+  isPublished   Boolean  @default(false)
+  createdById   String   @db.Uuid
+  createdAt     DateTime @default(now())
+
+  batch     Batch                @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  createdBy User                 @relation("TestCreator", fields: [createdById], references: [id], onDelete: Restrict)
+  scores    PracticalTestScore[]
+
+  @@index([batchId, weekNumber])
+}
+
+model PracticalTestScore {
+  id            String   @id @default(uuid()) @db.Uuid
+  testId        String   @db.Uuid
+  studentId     String   @db.Uuid
+  marksObtained Int
+  remarks       String?
+  gradedById    String   @db.Uuid
+  gradedAt      DateTime @default(now())
+
+  test     PracticalTest @relation(fields: [testId], references: [id], onDelete: Cascade)
+  student  User          @relation("StudentPracticalScores", fields: [studentId], references: [id], onDelete: Cascade)
+  gradedBy User          @relation("PracticalGrader", fields: [gradedById], references: [id], onDelete: Restrict)
+
+  @@unique([testId, studentId])
+  @@index([studentId])
+}
+
+model VivaSlot {
+  id              String     @id @default(uuid()) @db.Uuid
+  batchId         String     @db.Uuid
+  mentorId        String     @db.Uuid
+  startsAt        DateTime
+  durationMinutes Int        @default(15)
+  meetingUrl      String
+  studentId       String?    @db.Uuid
+  bookedAt        DateTime?
+  score           Int?
+  feedback        String?
+  status          VivaStatus @default(OPEN)
+  createdAt       DateTime   @default(now())
+
+  batch   Batch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  mentor  User  @relation("MentorVivaSlots", fields: [mentorId], references: [id], onDelete: Cascade)
+  student User? @relation("StudentVivaSlots", fields: [studentId], references: [id], onDelete: SetNull)
+
+  @@index([batchId, startsAt])
+  @@index([studentId])
+}
+
+model ProjectSquad {
+  id               String   @id @default(uuid()) @db.Uuid
+  batchId          String   @db.Uuid
+  name             String
+  projectTitle     String
+  githubRepoUrl    String?
+  sprintMilestones Json?
+  mentorNotes      String?
+  createdAt        DateTime @default(now())
+  updatedAt        DateTime @updatedAt
+
+  batch   Batch                @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  members ProjectSquadMember[]
+
+  @@index([batchId])
+}
+
+model ProjectSquadMember {
+  id        String    @id @default(uuid()) @db.Uuid
+  squadId   String    @db.Uuid
+  studentId String    @db.Uuid
+  squadRole SquadRole @default(FULL_STACK)
+
+  squad   ProjectSquad @relation(fields: [squadId], references: [id], onDelete: Cascade)
+  student User         @relation(fields: [studentId], references: [id], onDelete: Cascade)
+
+  @@unique([squadId, studentId])
+  @@index([studentId])
+}
+
+model CertificateRecord {
+  id                   String    @id @default(uuid()) @db.Uuid
+  credentialId         String    @unique
+  batchId              String    @db.Uuid
+  studentId            String    @db.Uuid
+  attendancePercent    Float
+  assignmentPercent    Float
+  practicalTestPercent Float
+  vivaPercent          Float
+  finalWeightedScore   Float
+  gradeLabel           String
+  issuedAt             DateTime  @default(now())
+  issuedById           String    @db.Uuid
+  revokedAt            DateTime?
+
+  batch    Batch @relation(fields: [batchId], references: [id], onDelete: Cascade)
+  student  User  @relation("StudentCertificates", fields: [studentId], references: [id], onDelete: Cascade)
+  issuedBy User  @relation("CertificateIssuer", fields: [issuedById], references: [id], onDelete: Restrict)
+
+  @@unique([batchId, studentId])
+}

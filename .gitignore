@@ -1,0 +1,26 @@
+# Dependencies & Build Artifacts
+node_modules/
+dist/
+build/
+.vite/
+*.tsbuildinfo
+
+# Environment Files
+.env
+.env.local
+.env.*.local
+!.env.example
+
+# Logs, CSV exports & OS
+*.log
+*.csv
+npm-debug.log*
+.DS_Store
+Thumbs.db
+
+# Prisma
+server/prisma/*.db
+
+# Local private file storage
+server/private_uploads/
+
