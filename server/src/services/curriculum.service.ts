@@ -258,6 +258,7 @@ export async function getStudentLiveSessions(batchId: string | null) {
     return {
       todaySession: null,
       nextUpcomingSession: null,
+      recentCompletedSession: null,
       recentRecordings: [],
     };
   }
@@ -303,14 +304,16 @@ export async function getStudentLiveSessions(batchId: string | null) {
 
   const todayIstKey = getIstDateKey(new Date());
   const todayCandidates = mapped.filter(
-    (s) => getIstDateKey(s.scheduledAt) === todayIstKey
+    (s) =>
+      getIstDateKey(s.scheduledAt) === todayIstKey &&
+      (s.status === LiveSessionStatus.LIVE ||
+        s.status === LiveSessionStatus.SCHEDULED)
   );
 
-  // Prefer LIVE > SCHEDULED > COMPLETED for today's pinned hero card
+  // Only show active LIVE or SCHEDULED sessions as Today's Live Class
   const todaySession =
     todayCandidates.find((s) => s.status === LiveSessionStatus.LIVE) ??
     todayCandidates.find((s) => s.status === LiveSessionStatus.SCHEDULED) ??
-    todayCandidates[0] ??
     null;
 
   const now = new Date();
@@ -323,17 +326,20 @@ export async function getStudentLiveSessions(batchId: string | null) {
         s.id !== todaySession?.id
     ) ?? null;
 
-  const recentRecordings = mapped
-    .filter(
-      (s) =>
-        s.status === LiveSessionStatus.COMPLETED && Boolean(s.recordingUrl)
-    )
-    .sort((a, b) => b.scheduledAt.getTime() - a.scheduledAt.getTime())
+  const completedDesc = mapped
+    .filter((s) => s.status === LiveSessionStatus.COMPLETED)
+    .sort((a, b) => b.scheduledAt.getTime() - a.scheduledAt.getTime());
+
+  const recentCompletedSession = completedDesc[0] ?? null;
+
+  const recentRecordings = completedDesc
+    .filter((s) => Boolean(s.recordingUrl))
     .slice(0, 3);
 
   return {
     todaySession,
     nextUpcomingSession,
+    recentCompletedSession,
     recentRecordings,
   };
 }
@@ -889,6 +895,27 @@ export async function getStaffBatchLiveSessions(
   return sessions;
 }
 
+export async function listStaffBatchMentors(batchId: string) {
+  const assignments = await prisma.batchMentor.findMany({
+    where: {
+      batchId,
+      mentor: { isActive: true },
+    },
+    orderBy: { assignedAt: "asc" },
+    select: {
+      mentor: {
+        select: {
+          id: true,
+          fullName: true,
+          email: true,
+        },
+      },
+    },
+  });
+
+  return assignments.map((a) => a.mentor);
+}
+
 export async function createLiveSession(
   batchId: string,
   input: CreateLiveSessionInput,
@@ -920,6 +947,20 @@ export async function createLiveSession(
       : actor.role === Role.MENTOR
         ? actor.id
         : null;
+
+  if (mentorId) {
+    const validMentor = await prisma.user.findFirst({
+      where: {
+        id: mentorId,
+        isActive: true,
+        role: { in: [Role.MENTOR, Role.ADMIN] },
+      },
+      select: { id: true },
+    });
+    if (!validMentor) {
+      throw new AppError(400, "Selected mentor is not valid", "INVALID_MENTOR");
+    }
+  }
 
   const requestedStatus = input.status ?? LiveSessionStatus.SCHEDULED;
   const startsWithin20Min =
@@ -1127,6 +1168,12 @@ export async function updateLiveSession(
     updatedSession.status === LiveSessionStatus.LIVE
   ) {
     void notifyBatchLiveSession(updatedSession.id, "LIVE_NOW");
+  } else if (
+    updatedSession.status === LiveSessionStatus.COMPLETED &&
+    updatedSession.recordingUrl &&
+    existing.recordingUrl !== updatedSession.recordingUrl
+  ) {
+    void notifyBatchLiveSession(updatedSession.id, "RECORDING_READY");
   }
 
   return updatedSession;

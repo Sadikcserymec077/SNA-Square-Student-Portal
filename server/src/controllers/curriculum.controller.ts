@@ -258,7 +258,8 @@ export async function getStaffLiveSessions(
       { id: req.user.id, role: req.user.role },
       meta
     );
-    res.status(200).json({ sessions });
+    const mentors = await curriculumService.listStaffBatchMentors(batchId);
+    res.status(200).json({ sessions, mentors });
   } catch (err) {
     next(err);
   }

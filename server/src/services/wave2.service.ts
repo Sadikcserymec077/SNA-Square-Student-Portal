@@ -19,7 +19,11 @@ import {
   UpdateDoubtInput,
 } from "../validators/wave2.validators";
 import { assertStaffBatchAccess } from "./curriculum.service";
-import { sendAlertEmailAsync } from "./email.service";
+import {
+  getPrimaryPortalBaseUrl,
+  notifyBatchMentorsAsync,
+  sendAlertEmailAsync,
+} from "./email.service";
 
 function enumerateDateRangeYmd(fromYmd: string, toYmd: string): string[] {
   const start = new Date(`${fromYmd}T00:00:00.000Z`);
@@ -509,6 +513,18 @@ export async function createStudentLeaveRequest(
     return created;
   });
 
+  const portalBase = getPrimaryPortalBaseUrl();
+  notifyBatchMentorsAsync(batchId, (mentor) => ({
+    subject: `New Leave Request (${leave.fromDate} to ${leave.toDate})`,
+    textContent: [
+      `Hi ${mentor.fullName},`,
+      "",
+      `A student submitted a leave request from ${leave.fromDate} to ${leave.toDate}.`,
+      `Reason: ${leave.reason}`,
+      `Review Leaves: ${portalBase}/mentor/attendance`,
+    ].join("\n"),
+  }));
+
   return leave;
 }
 
@@ -846,6 +862,17 @@ export async function createStudentDoubt(
 
     return created;
   });
+
+  const portalBase = getPrimaryPortalBaseUrl();
+  notifyBatchMentorsAsync(batchId, (mentor) => ({
+    subject: `New Student Doubt: ${ticket.title}`,
+    textContent: [
+      `Hi ${mentor.fullName},`,
+      "",
+      `A student posted a new doubt ticket: "${ticket.title}".`,
+      `Reply in Doubt Desk: ${portalBase}/mentor/doubts`,
+    ].join("\n"),
+  }));
 
   return {
     id: ticket.id,

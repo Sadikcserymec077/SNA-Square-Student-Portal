@@ -48,6 +48,8 @@ export function StudentCurriculumPage() {
     null
   );
   const [liveSessions, setLiveSessions] = useState<StudentLiveSession[]>([]);
+  const [recentCompleted, setRecentCompleted] =
+    useState<StudentLiveSession | null>(null);
   const [loading, setLoading] = useState(true);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
@@ -77,6 +79,7 @@ export function StudentCurriculumPage() {
         }
       }
       setLiveSessions(Array.from(upcomingMap.values()));
+      setRecentCompleted(liveRes.recentCompletedSession);
 
       if (data.modules.length > 0) {
         setExpandedWeekIds((prev) => {
@@ -204,7 +207,7 @@ export function StudentCurriculumPage() {
         </div>
       )}
 
-      {liveSessions.length > 0 && (
+      {liveSessions.length > 0 ? (
         <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-4">
           <div className="mb-2.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#1D4ED8]">
             <Calendar className="h-3.5 w-3.5" />
@@ -245,7 +248,32 @@ export function StudentCurriculumPage() {
             ))}
           </div>
         </div>
-      )}
+      ) : recentCompleted ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-emerald-200 bg-emerald-50/50 px-4 py-3">
+          <div className="flex items-center gap-2.5">
+            <CheckCircle2 className="h-4 w-4 text-emerald-600" />
+            <div className="text-xs">
+              <span className="font-semibold text-slate-900">
+                Latest Completed Class: {recentCompleted.title}
+              </span>
+              <span className="ml-2 text-slate-600">
+                ({formatIstDateTime(recentCompleted.scheduledAt)})
+              </span>
+            </div>
+          </div>
+          {recentCompleted.recordingUrl && (
+            <a
+              href={recentCompleted.recordingUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-1.5 rounded-lg bg-white px-3 py-1.5 text-xs font-semibold text-[#1D4ED8] shadow-xs hover:bg-blue-50"
+            >
+              <PlayCircle className="h-3.5 w-3.5" />
+              <span>Watch Recording</span>
+            </a>
+          )}
+        </div>
+      ) : null}
 
       {/* Month Filter Tabs */}
       <div className="flex flex-wrap gap-2">

@@ -25,6 +25,7 @@ export async function notifyBatchLiveSession(
         scheduledAt: true,
         durationMinutes: true,
         meetingUrl: true,
+        recordingUrl: true,
         status: true,
         batch: {
           select: {
@@ -72,6 +73,7 @@ export async function notifyBatchLiveSession(
         scheduledAt: session.scheduledAt,
         durationMinutes: session.durationMinutes,
         meetingUrl: session.meetingUrl,
+        recordingUrl: session.recordingUrl,
         mentorName: session.mentor?.fullName ?? null,
         portalUrl: `${portalBase}/student`,
       });

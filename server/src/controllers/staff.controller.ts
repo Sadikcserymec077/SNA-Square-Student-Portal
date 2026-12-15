@@ -46,3 +46,23 @@ export async function getBatchReadiness(
     next(err);
   }
 }
+
+export async function getStaffOverview(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    if (!req.user) {
+      throw new AppError(401, "Authentication required", "UNAUTHORIZED");
+    }
+
+    const overview = await staffService.getStaffOverview({
+      id: req.user.id,
+      role: req.user.role,
+    });
+    res.status(200).json(overview);
+  } catch (err) {
+    next(err);
+  }
+}

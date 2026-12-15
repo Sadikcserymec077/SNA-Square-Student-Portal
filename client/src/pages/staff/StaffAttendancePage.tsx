@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import { CalendarCheck, CheckCircle2, Save } from "lucide-react";
+import { useSearchParams } from "react-router-dom";
 import { listStaffBatchesRequest } from "../../api/staff";
 import {
   getStaffBatchAttendanceRequest,
@@ -25,6 +26,13 @@ const STATUS_OPTIONS: AttendanceStatus[] = [
 ];
 
 export function StaffAttendancePage() {
+  const [searchParams] = useSearchParams();
+  const initialBatchParam = searchParams.get("batchId") ?? "";
+  const initialDateParam = searchParams.get("date") ?? "";
+  const validDateParam = /^\d{4}-\d{2}-\d{2}$/.test(initialDateParam)
+    ? initialDateParam
+    : "";
+
   const [batches, setBatches] = useState<Batch[]>([]);
   const [selectedBatchId, setSelectedBatchId] = useState("");
   const [activeTab, setActiveTab] = useState<StaffAttTab>("DAILY");
@@ -33,7 +41,7 @@ export function StaffAttendancePage() {
     timeZone: "Asia/Kolkata",
   }).format(new Date());
 
-  const [sessionDate, setSessionDate] = useState(todayIst);
+  const [sessionDate, setSessionDate] = useState(validDateParam || todayIst);
   const [rows, setRows] = useState<StaffAttendanceRow[]>([]);
   const [draftStatuses, setDraftStatuses] = useState<
     Record<string, AttendanceStatus>
@@ -52,11 +60,16 @@ export function StaffAttendancePage() {
     listStaffBatchesRequest()
       .then((data) => {
         setBatches(data);
-        if (data.length > 0) setSelectedBatchId(data[0].id);
+        if (data.length > 0) {
+          const matching = initialBatchParam
+            ? data.find((b) => b.id === initialBatchParam)
+            : undefined;
+          setSelectedBatchId(matching ? matching.id : data[0].id);
+        }
       })
       .catch(() => setError("Unable to load batches."))
       .finally(() => setLoadingBatches(false));
-  }, []);
+  }, [initialBatchParam]);
 
   const loadData = useCallback(
     async (batchId: string, date: string, silent = false) => {

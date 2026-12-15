@@ -140,6 +140,28 @@ export async function deleteLessonRequest(lessonId: string): Promise<void> {
   await apiClient.delete(`/staff/lessons/${lessonId}`);
 }
 
+export interface StaffLiveSessionMentor {
+  id: string;
+  fullName: string;
+  email: string;
+}
+
+export async function getStaffLiveSessionsWithMentorsRequest(
+  batchId: string
+): Promise<{
+  sessions: StaffLiveSession[];
+  mentors: StaffLiveSessionMentor[];
+}> {
+  const { data } = await apiClient.get<{
+    sessions: StaffLiveSession[];
+    mentors?: StaffLiveSessionMentor[];
+  }>(`/staff/batches/${batchId}/live-sessions`);
+  return {
+    sessions: data.sessions,
+    mentors: data.mentors ?? [],
+  };
+}
+
 export async function getStaffLiveSessionsRequest(
   batchId: string
 ): Promise<StaffLiveSession[]> {
@@ -158,6 +180,7 @@ export async function createLiveSessionRequest(
     durationMinutes: number;
     meetingUrl: string;
     lessonId?: string | null;
+    mentorId?: string | null;
     recordingUrl?: string | null;
     status?: LiveSessionStatus;
   }

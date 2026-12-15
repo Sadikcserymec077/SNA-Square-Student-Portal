@@ -64,6 +64,8 @@ export function StudentDashboardPage() {
   );
   const [nextUpcomingSession, setNextUpcomingSession] =
     useState<StudentLiveSession | null>(null);
+  const [recentCompletedSession, setRecentCompletedSession] =
+    useState<StudentLiveSession | null>(null);
   const [recentRecordings, setRecentRecordings] = useState<
     StudentLiveSession[]
   >([]);
@@ -111,6 +113,7 @@ export function StudentDashboardPage() {
 
       setTodaySession(liveRes.todaySession);
       setNextUpcomingSession(liveRes.nextUpcomingSession);
+      setRecentCompletedSession(liveRes.recentCompletedSession);
       setRecentRecordings(liveRes.recentRecordings);
 
       const pendingOrNeedsChange = assignmentsRes.assignments
@@ -272,36 +275,68 @@ export function StudentDashboardPage() {
             </div>
 
             <div className="shrink-0">
-              {heroSession.status === "COMPLETED" ? (
-                heroSession.recordingUrl ? (
-                  <button
-                    type="button"
-                    onClick={() => handleWatchSession(heroSession)}
-                    className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] px-5 py-3 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#2563EB]"
-                  >
-                    <PlayCircle className="h-5 w-5" />
-                    <span>Watch Recording</span>
-                  </button>
-                ) : (
-                  <span className="inline-flex rounded-xl bg-white/15 px-4 py-2.5 text-xs font-semibold text-white">
-                    Recording Coming Soon
-                  </span>
-                )
-              ) : (
-                <a
-                  href={heroSession.meetingUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] px-5 py-3 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#2563EB]"
-                >
-                  <Video className="h-5 w-5" />
-                  <span>Join Live Class</span>
-                  <ExternalLink className="h-4 w-4" />
-                </a>
-              )}
+              <a
+                href={heroSession.meetingUrl}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex items-center gap-2 rounded-xl bg-[#1D4ED8] px-5 py-3 text-sm font-semibold text-white shadow-xs transition-colors hover:bg-[#2563EB]"
+              >
+                <Video className="h-5 w-5" />
+                <span>Join Live Class</span>
+                <ExternalLink className="h-4 w-4" />
+              </a>
             </div>
           </div>
         </motion.div>
+      ) : recentCompletedSession ? (
+        <div className="rounded-xl border border-emerald-200 bg-white p-5 shadow-xs">
+          <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-center">
+            <div className="flex items-start gap-3">
+              <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-emerald-700">
+                <CheckCircle2 className="h-5 w-5" />
+              </div>
+              <div>
+                <div className="inline-flex items-center gap-2">
+                  <span className="rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                    Class Completed
+                  </span>
+                  <span className="text-xs text-slate-500">
+                    {formatIstDateTime(recentCompletedSession.scheduledAt)}
+                  </span>
+                </div>
+                <h2 className="mt-1 text-base font-semibold text-slate-900">
+                  {recentCompletedSession.title}
+                </h2>
+                <p className="mt-0.5 text-xs text-slate-600">
+                  {recentCompletedSession.recordingUrl
+                    ? "Session completed. Watch the class recording below or review your syllabus lessons."
+                    : "Session completed. No upcoming live class is scheduled yet."}
+                </p>
+              </div>
+            </div>
+
+            <div className="shrink-0">
+              {recentCompletedSession.recordingUrl ? (
+                <button
+                  type="button"
+                  onClick={() => handleWatchSession(recentCompletedSession)}
+                  className="inline-flex items-center gap-2 rounded-lg bg-[#1D4ED8] px-4 py-2 text-xs font-semibold text-white hover:bg-[#2563EB]"
+                >
+                  <PlayCircle className="h-4 w-4" />
+                  <span>Watch Recording</span>
+                </button>
+              ) : (
+                <Link
+                  to="/student/curriculum"
+                  className="inline-flex items-center gap-1.5 rounded-lg border border-slate-200 bg-slate-50 px-3.5 py-2 text-xs font-semibold text-slate-700 hover:bg-slate-100"
+                >
+                  <span>Go to Curriculum</span>
+                  <ArrowRight className="h-3.5 w-3.5" />
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
       ) : (
         <div className="rounded-xl border border-slate-200 bg-white p-5 shadow-xs">
           <div className="flex items-center gap-3">

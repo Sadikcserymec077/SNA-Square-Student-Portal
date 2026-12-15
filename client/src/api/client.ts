@@ -48,7 +48,24 @@ const AUTH_NO_REFRESH_PATHS = [
 ];
 
 apiClient.interceptors.response.use(
-  (response) => response,
+  (response) => {
+    const method = response.config.method?.toUpperCase();
+    const url = response.config.url || "";
+    const isMutation =
+      method === "POST" ||
+      method === "PUT" ||
+      method === "PATCH" ||
+      method === "DELETE";
+    const isAuthPath = AUTH_NO_REFRESH_PATHS.some((path) =>
+      url.includes(path)
+    );
+
+    if (isMutation && !isAuthPath && typeof window !== "undefined") {
+      window.dispatchEvent(new CustomEvent("sna:data-mutated"));
+    }
+
+    return response;
+  },
   async (error: AxiosError) => {
     const originalRequest = error.config as RetryableRequestConfig | undefined;
 

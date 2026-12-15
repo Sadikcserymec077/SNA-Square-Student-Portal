@@ -251,6 +251,7 @@ export interface StudentLiveSession {
 export interface StudentLiveSessionsResponse {
   todaySession: StudentLiveSession | null;
   nextUpcomingSession: StudentLiveSession | null;
+  recentCompletedSession: StudentLiveSession | null;
   recentRecordings: StudentLiveSession[];
 }
 
@@ -765,4 +766,24 @@ export interface LiveSyncPulseResponse {
   domains: Record<SyncDomain, string>;
   liveClassHighlight: SyncHighlightSession | null;
   recentUpdates: SyncUpdateItem[];
+}
+
+export interface StaffOverviewResponse {
+  batchCount: number;
+  activeStudentsCount: number;
+  pendingGradingCount: number;
+  openDoubtsCount: number;
+  pendingLeavesCount: number;
+  needHelpCount: number;
+  upcomingLiveSessions: Array<{
+    id: string;
+    batchId: string;
+    batchCode: string;
+    batchName: string;
+    title: string;
+    scheduledAt: string;
+    durationMinutes: number;
+    meetingUrl: string;
+    status: LiveSessionStatus;
+  }>;
 }

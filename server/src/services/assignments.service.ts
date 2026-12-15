@@ -9,6 +9,12 @@ import {
   UpdateAssignmentInput,
 } from "../validators/phase4.validators";
 import { assertStaffBatchAccess } from "./curriculum.service";
+import {
+  formatIstDateTimeForEmail,
+  getPrimaryPortalBaseUrl,
+  notifyBatchMentorsAsync,
+  notifyBatchStudentsAsync,
+} from "./email.service";
 
 export async function getStudentAssignments(
   studentId: string,
@@ -361,6 +367,18 @@ export async function submitStudentAssignment(
     return { submission, revision };
   });
 
+  const portalBase = getPrimaryPortalBaseUrl();
+  notifyBatchMentorsAsync(batchId, (mentor) => ({
+    subject: `Assignment Submitted: ${assignment.title}`,
+    textContent: [
+      `Hi ${mentor.fullName},`,
+      "",
+      `A student submitted work for "${assignment.title}" (Attempt #${result.revision.versionNumber}, Status: ${result.submission.status}).`,
+      `Pull Request: ${result.submission.prUrl}`,
+      `Review Queue: ${portalBase}/mentor/assignments`,
+    ].join("\n"),
+  }));
+
   return result;
 }
 
@@ -517,7 +535,7 @@ export async function createAssignment(
     }
   }
 
-  return prisma.$transaction(async (tx) => {
+  const createdAssignment = await prisma.$transaction(async (tx) => {
     const created = await tx.assignment.create({
       data: {
         batchId,
@@ -572,6 +590,23 @@ export async function createAssignment(
 
     return created;
   });
+
+  if (createdAssignment.isPublished) {
+    const portalBase = getPrimaryPortalBaseUrl();
+    const dueLabel = formatIstDateTimeForEmail(createdAssignment.dueAt);
+    notifyBatchStudentsAsync(batchId, (student) => ({
+      subject: `New Assignment Published: ${createdAssignment.title}`,
+      textContent: [
+        `Hi ${student.fullName},`,
+        "",
+        `A new assignment "${createdAssignment.title}" is now available in your portal.`,
+        `Due Date: ${dueLabel}`,
+        `Open Assignments: ${portalBase}/student/assignments?id=${createdAssignment.id}`,
+      ].join("\n"),
+    }));
+  }
+
+  return createdAssignment;
 }
 
 export async function updateAssignment(
@@ -605,7 +640,7 @@ export async function updateAssignment(
     }
   }
 
-  return prisma.$transaction(async (tx) => {
+  const updatedAssignment = await prisma.$transaction(async (tx) => {
     const updated = await tx.assignment.update({
       where: { id: assignmentId },
       data: {
@@ -670,6 +705,23 @@ export async function updateAssignment(
 
     return updated;
   });
+
+  if (!existing.isPublished && updatedAssignment.isPublished) {
+    const portalBase = getPrimaryPortalBaseUrl();
+    const dueLabel = formatIstDateTimeForEmail(updatedAssignment.dueAt);
+    notifyBatchStudentsAsync(existing.batchId, (student) => ({
+      subject: `New Assignment Published: ${updatedAssignment.title}`,
+      textContent: [
+        `Hi ${student.fullName},`,
+        "",
+        `An assignment "${updatedAssignment.title}" has been published for your cohort.`,
+        `Due Date: ${dueLabel}`,
+        `Open Assignments: ${portalBase}/student/assignments?id=${updatedAssignment.id}`,
+      ].join("\n"),
+    }));
+  }
+
+  return updatedAssignment;
 }
 
 export async function deleteAssignment(

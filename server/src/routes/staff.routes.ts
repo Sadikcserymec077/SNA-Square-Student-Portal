@@ -18,6 +18,7 @@ router.use(
 );
 
 router.get("/batches", staffController.getStaffBatches);
+router.get("/overview", staffController.getStaffOverview);
 
 router.get(
   "/readiness/:batchId",

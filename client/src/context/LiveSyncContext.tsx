@@ -125,7 +125,9 @@ export function LiveSyncProvider({ children }: { children: React.ReactNode }) {
   }, []);
 
   const runPulse = useCallback(
-    async (manual = false) => {
+    async (options?: { manual?: boolean; suppressToast?: boolean }) => {
+      const manual = Boolean(options?.manual);
+      const suppressToast = Boolean(options?.suppressToast);
       if (!canSync || inFlightRef.current) return;
       inFlightRef.current = true;
       if (manual) {
@@ -155,38 +157,40 @@ export function LiveSyncProvider({ children }: { children: React.ReactNode }) {
               }
             });
 
-            setUnreadCount((c) => Math.min(9, c + 1));
+            if (!suppressToast) {
+              setUnreadCount((c) => Math.min(9, c + 1));
 
-            const nextHl = nextPulse.liveClassHighlight;
-            if (
-              changedDomains.has("liveSessions") &&
-              nextHl &&
-              (prevHighlight?.id !== nextHl.id ||
-                prevHighlight?.status !== nextHl.status)
-            ) {
-              showToast({
-                id: `live-${nextHl.id}-${nextHl.status}`,
-                title:
-                  nextHl.status === "LIVE"
-                    ? `Live Class Now: ${nextHl.title}`
-                    : `Live Class Updated: ${nextHl.title}`,
-                subtitle: `${nextHl.batchCode} • Real-time sync updated your schedule.`,
-                meetingUrl:
-                  user?.role === "STUDENT" ? nextHl.meetingUrl : undefined,
-                href:
-                  user?.role === "STUDENT"
-                    ? "/student"
-                    : user?.role === "MENTOR"
-                      ? "/mentor/curriculum"
-                      : "/admin/curriculum",
-              });
-            } else {
-              const firstChanged = Array.from(changedDomains)[0];
-              showToast({
-                id: `sync-${Date.now()}`,
-                title: `${DOMAIN_LABELS[firstChanged]} updated`,
-                subtitle: "Your workspace synced with the latest changes.",
-              });
+              const nextHl = nextPulse.liveClassHighlight;
+              if (
+                changedDomains.has("liveSessions") &&
+                nextHl &&
+                (prevHighlight?.id !== nextHl.id ||
+                  prevHighlight?.status !== nextHl.status)
+              ) {
+                showToast({
+                  id: `live-${nextHl.id}-${nextHl.status}`,
+                  title:
+                    nextHl.status === "LIVE"
+                      ? `Live Class Now: ${nextHl.title}`
+                      : `Live Class Updated: ${nextHl.title}`,
+                  subtitle: `${nextHl.batchCode} • Real-time sync updated your schedule.`,
+                  meetingUrl:
+                    user?.role === "STUDENT" ? nextHl.meetingUrl : undefined,
+                  href:
+                    user?.role === "STUDENT"
+                      ? "/student"
+                      : user?.role === "MENTOR"
+                        ? "/mentor/curriculum"
+                        : "/admin/curriculum",
+                });
+              } else {
+                const firstChanged = Array.from(changedDomains)[0];
+                showToast({
+                  id: `sync-${Date.now()}`,
+                  title: `${DOMAIN_LABELS[firstChanged]} updated`,
+                  subtitle: "Your workspace synced with the latest changes.",
+                });
+              }
             }
           }
         }
@@ -214,7 +218,7 @@ export function LiveSyncProvider({ children }: { children: React.ReactNode }) {
     setUnreadCount(0);
     setToast(null);
     if (canSync) {
-      void runPulse(false);
+      void runPulse({ manual: false });
     }
   }, [canSync, user?.id, runPulse]);
 
@@ -228,27 +232,39 @@ export function LiveSyncProvider({ children }: { children: React.ReactNode }) {
 
     const intervalId = window.setInterval(() => {
       if (document.visibilityState === "visible") {
-        void runPulse(false);
+        void runPulse({ manual: false });
       }
     }, POLL_INTERVAL_MS);
 
     const handleVisibility = () => {
       if (document.visibilityState === "visible") {
-        void runPulse(false);
+        void runPulse({ manual: false });
       }
     };
 
     const handleFocus = () => {
-      void runPulse(false);
+      void runPulse({ manual: false });
+    };
+
+    const handleOnline = () => {
+      void runPulse({ manual: false });
+    };
+
+    const handleLocalMutation = () => {
+      void runPulse({ manual: false, suppressToast: true });
     };
 
     document.addEventListener("visibilitychange", handleVisibility);
     window.addEventListener("focus", handleFocus);
+    window.addEventListener("online", handleOnline);
+    window.addEventListener("sna:data-mutated", handleLocalMutation);
 
     return () => {
       window.clearInterval(intervalId);
       document.removeEventListener("visibilitychange", handleVisibility);
       window.removeEventListener("focus", handleFocus);
+      window.removeEventListener("online", handleOnline);
+      window.removeEventListener("sna:data-mutated", handleLocalMutation);
     };
   }, [canSync, enabled, runPulse]);
 
@@ -275,7 +291,7 @@ export function LiveSyncProvider({ children }: { children: React.ReactNode }) {
   );
 
   const syncNow = useCallback(async () => {
-    await runPulse(true);
+    await runPulse({ manual: true });
   }, [runPulse]);
 
   const markUpdatesRead = useCallback(() => {

@@ -1,5 +1,7 @@
+import { Role } from "@prisma/client";
 import { env } from "../config/env";
 import { logger } from "../config/logger";
+import { prisma } from "../config/prisma";
 
 export interface AlertEmailPayload {
   to: string;
@@ -18,7 +20,11 @@ export interface StudentWelcomeEmailPayload {
 
 export type WelcomeEmailStatus = "QUEUED" | "LOGGED_ONLY";
 
-export type LiveClassEmailTrigger = "SCHEDULED" | "STARTING_SOON" | "LIVE_NOW";
+export type LiveClassEmailTrigger =
+  | "SCHEDULED"
+  | "STARTING_SOON"
+  | "LIVE_NOW"
+  | "RECORDING_READY";
 
 export interface LiveClassEmailPayload {
   to: string;
@@ -29,11 +35,12 @@ export interface LiveClassEmailPayload {
   scheduledAt: Date;
   durationMinutes: number;
   meetingUrl: string;
+  recordingUrl?: string | null;
   mentorName?: string | null;
   portalUrl: string;
 }
 
-function formatIstDateTimeForEmail(date: Date): string {
+export function formatIstDateTimeForEmail(date: Date): string {
   return (
     new Intl.DateTimeFormat("en-IN", {
       timeZone: "Asia/Kolkata",
@@ -50,7 +57,7 @@ function formatIstDateTimeForEmail(date: Date): string {
 
 /**
  * Queues a non-blocking email notification when a live class is scheduled,
- * about to start, or marked live now.
+ * about to start, marked live now, or has a recording uploaded.
  */
 export function sendLiveClassEmail(payload: LiveClassEmailPayload): void {
   const firstName =
@@ -61,6 +68,7 @@ export function sendLiveClassEmail(payload: LiveClassEmailPayload): void {
     SCHEDULED: `Live Class Scheduled: ${payload.sessionTitle}`,
     STARTING_SOON: `Class Starting Soon: ${payload.sessionTitle}`,
     LIVE_NOW: `Live Class Starting Now: ${payload.sessionTitle}`,
+    RECORDING_READY: `Class Recording Ready: ${payload.sessionTitle}`,
   };
 
   const headlineByTrigger: Record<LiveClassEmailTrigger, string> = {
@@ -69,6 +77,8 @@ export function sendLiveClassEmail(payload: LiveClassEmailPayload): void {
       "Reminder — your live class is going to start soon. Please join on time:",
     LIVE_NOW:
       "Your live class is starting now! Click the meeting link below to join:",
+    RECORDING_READY:
+      "The class recording for your recent live session is now available:",
   };
 
   const lines = [
@@ -80,7 +90,9 @@ export function sendLiveClassEmail(payload: LiveClassEmailPayload): void {
     `Cohort: ${payload.batchName}`,
     `Schedule: ${formattedTime} (${payload.durationMinutes} mins)`,
     ...(payload.mentorName ? [`Mentor: ${payload.mentorName}`] : []),
-    `Join Link: ${payload.meetingUrl}`,
+    ...(payload.trigger === "RECORDING_READY" && payload.recordingUrl
+      ? [`Recording Link: ${payload.recordingUrl}`]
+      : [`Join Link: ${payload.meetingUrl}`]),
     `Student Portal: ${payload.portalUrl}`,
     "",
     "Warm regards,",
@@ -138,6 +150,72 @@ export function sendStudentWelcomeEmail(
   });
 
   return env.BREVO_API_KEY ? "QUEUED" : "LOGGED_ONLY";
+}
+
+export function getPrimaryPortalBaseUrl(): string {
+  return env.CLIENT_ORIGIN[0] ?? "http://localhost:5173";
+}
+
+/**
+ * Non-blocking helper to notify all active students in a batch.
+ */
+export function notifyBatchStudentsAsync(
+  batchId: string,
+  buildEmail: (student: { email: string; fullName: string }) => {
+    subject: string;
+    textContent: string;
+  }
+): void {
+  void (async () => {
+    try {
+      const students = await prisma.user.findMany({
+        where: { role: Role.STUDENT, isActive: true, batchId },
+        select: { email: true, fullName: true },
+      });
+      for (const student of students) {
+        const msg = buildEmail(student);
+        sendAlertEmailAsync({
+          to: student.email,
+          toName: student.fullName,
+          subject: msg.subject,
+          textContent: msg.textContent,
+        });
+      }
+    } catch (err) {
+      logger.warn({ err, batchId }, "Failed to notify batch students");
+    }
+  })();
+}
+
+/**
+ * Non-blocking helper to notify all active mentors assigned to a batch.
+ */
+export function notifyBatchMentorsAsync(
+  batchId: string,
+  buildEmail: (mentor: { email: string; fullName: string }) => {
+    subject: string;
+    textContent: string;
+  }
+): void {
+  void (async () => {
+    try {
+      const assignments = await prisma.batchMentor.findMany({
+        where: { batchId, mentor: { isActive: true } },
+        select: { mentor: { select: { email: true, fullName: true } } },
+      });
+      for (const row of assignments) {
+        const msg = buildEmail(row.mentor);
+        sendAlertEmailAsync({
+          to: row.mentor.email,
+          toName: row.mentor.fullName,
+          subject: msg.subject,
+          textContent: msg.textContent,
+        });
+      }
+    } catch (err) {
+      logger.warn({ err, batchId }, "Failed to notify batch mentors");
+    }
+  })();
 }
 
 async function deliverEmail(payload: AlertEmailPayload): Promise<void> {
