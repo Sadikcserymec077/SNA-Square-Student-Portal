@@ -18,6 +18,84 @@ export interface StudentWelcomeEmailPayload {
 
 export type WelcomeEmailStatus = "QUEUED" | "LOGGED_ONLY";
 
+export type LiveClassEmailTrigger = "SCHEDULED" | "STARTING_SOON" | "LIVE_NOW";
+
+export interface LiveClassEmailPayload {
+  to: string;
+  recipientName: string;
+  trigger: LiveClassEmailTrigger;
+  sessionTitle: string;
+  batchName: string;
+  scheduledAt: Date;
+  durationMinutes: number;
+  meetingUrl: string;
+  mentorName?: string | null;
+  portalUrl: string;
+}
+
+function formatIstDateTimeForEmail(date: Date): string {
+  return (
+    new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata",
+      weekday: "short",
+      day: "numeric",
+      month: "short",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      hour12: true,
+    }).format(date) + " IST"
+  );
+}
+
+/**
+ * Queues a non-blocking email notification when a live class is scheduled,
+ * about to start, or marked live now.
+ */
+export function sendLiveClassEmail(payload: LiveClassEmailPayload): void {
+  const firstName =
+    payload.recipientName.trim().split(/\s+/)[0] || payload.recipientName;
+  const formattedTime = formatIstDateTimeForEmail(payload.scheduledAt);
+
+  const subjectByTrigger: Record<LiveClassEmailTrigger, string> = {
+    SCHEDULED: `Live Class Scheduled: ${payload.sessionTitle}`,
+    STARTING_SOON: `Class Starting Soon: ${payload.sessionTitle}`,
+    LIVE_NOW: `Live Class Starting Now: ${payload.sessionTitle}`,
+  };
+
+  const headlineByTrigger: Record<LiveClassEmailTrigger, string> = {
+    SCHEDULED: "A new live class has been scheduled for your cohort:",
+    STARTING_SOON:
+      "Reminder — your live class is going to start soon. Please join on time:",
+    LIVE_NOW:
+      "Your live class is starting now! Click the meeting link below to join:",
+  };
+
+  const lines = [
+    `Hi ${firstName},`,
+    "",
+    headlineByTrigger[payload.trigger],
+    "",
+    `Session: ${payload.sessionTitle}`,
+    `Cohort: ${payload.batchName}`,
+    `Schedule: ${formattedTime} (${payload.durationMinutes} mins)`,
+    ...(payload.mentorName ? [`Mentor: ${payload.mentorName}`] : []),
+    `Join Link: ${payload.meetingUrl}`,
+    `Student Portal: ${payload.portalUrl}`,
+    "",
+    "Warm regards,",
+    "SNA Square Learning & Development Team",
+    "Bengaluru, India",
+  ];
+
+  sendAlertEmailAsync({
+    to: payload.to,
+    toName: payload.recipientName,
+    subject: subjectByTrigger[payload.trigger],
+    textContent: lines.join("\n"),
+  });
+}
+
 /**
  * Sends a non-blocking alert email via Brevo API when BREVO_API_KEY is configured,
  * or falls back cleanly to structured server logging in local/unconfigured environments.

@@ -21,6 +21,7 @@ import {
   submitStudentAssignmentRequest,
 } from "../../api/assignments";
 import { MarkdownContent } from "../../components/MarkdownContent";
+import { useLiveSyncRefresh } from "../../context/LiveSyncContext";
 import {
   StudentAssignmentItem,
   StudentSubmissionSummary,
@@ -114,8 +115,10 @@ export function StudentAssignmentsPage() {
   const [submitError, setSubmitError] = useState<string | null>(null);
   const [submitSuccess, setSubmitSuccess] = useState<string | null>(null);
 
-  const loadList = useCallback(async () => {
-    setLoading(true);
+  const loadList = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+    }
     setError(null);
     try {
       const data = await getStudentAssignmentsRequest();
@@ -129,8 +132,10 @@ export function StudentAssignmentsPage() {
   }, []);
 
   useEffect(() => {
-    void loadList();
+    void loadList(false);
   }, [loadList]);
+
+  useLiveSyncRefresh(["assignments"], () => loadList(true));
 
   const openAssignment = useCallback(async (assignmentId: string) => {
     setSelectedId(assignmentId);

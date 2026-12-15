@@ -16,6 +16,7 @@ import {
   issueBatchCertificatesRequest,
 } from "../../api/wave3";
 import { useAuth } from "../../context/AuthContext";
+import { useLiveSyncRefresh } from "../../context/LiveSyncContext";
 import {
   Batch,
   BatchAnalyticsResponse,
@@ -56,9 +57,11 @@ export function StaffAnalyticsPage() {
   }, []);
 
   const loadData = useCallback(
-    async (batchId: string) => {
+    async (batchId: string, silent = false) => {
       if (!batchId) return;
-      setLoadingData(true);
+      if (!silent) {
+        setLoadingData(true);
+      }
       setError(null);
       try {
         const analyticsRes = await getStaffBatchAnalyticsRequest(batchId);
@@ -79,9 +82,15 @@ export function StaffAnalyticsPage() {
 
   useEffect(() => {
     if (selectedBatchId) {
-      void loadData(selectedBatchId);
+      void loadData(selectedBatchId, false);
     }
   }, [selectedBatchId, loadData]);
+
+  useLiveSyncRefresh(["attendance", "assignments", "capstone", "batches"], () => {
+    if (selectedBatchId) {
+      return loadData(selectedBatchId, true);
+    }
+  });
 
   const handleIssueEligible = async () => {
     if (!selectedBatchId) return;

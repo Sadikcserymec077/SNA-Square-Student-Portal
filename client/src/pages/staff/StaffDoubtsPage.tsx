@@ -19,6 +19,7 @@ import {
   updateStaffDoubtRequest,
 } from "../../api/wave2";
 import { useAuth } from "../../context/AuthContext";
+import { useLiveSyncRefresh } from "../../context/LiveSyncContext";
 import {
   AnnouncementItem,
   Batch,
@@ -61,9 +62,11 @@ export function StaffDoubtsPage() {
       .finally(() => setLoadingBatches(false));
   }, []);
 
-  const loadData = useCallback(async (batchId: string) => {
+  const loadData = useCallback(async (batchId: string, silent = false) => {
     if (!batchId) return;
-    setLoadingData(true);
+    if (!silent) {
+      setLoadingData(true);
+    }
     setError(null);
     try {
       const [doubtsRes, annRes] = await Promise.all([
@@ -73,11 +76,13 @@ export function StaffDoubtsPage() {
       setDoubts(doubtsRes);
       setAnnouncements(annRes);
 
-      const drafts: Record<string, string> = {};
-      for (const d of doubtsRes) {
-        if (d.mentorReply) drafts[d.id] = d.mentorReply;
+      if (!silent) {
+        const drafts: Record<string, string> = {};
+        for (const d of doubtsRes) {
+          if (d.mentorReply) drafts[d.id] = d.mentorReply;
+        }
+        setReplyDrafts(drafts);
       }
-      setReplyDrafts(drafts);
     } catch {
       setError("Unable to load doubts and announcements.");
     } finally {
@@ -87,9 +92,15 @@ export function StaffDoubtsPage() {
 
   useEffect(() => {
     if (selectedBatchId) {
-      void loadData(selectedBatchId);
+      void loadData(selectedBatchId, false);
     }
   }, [selectedBatchId, loadData]);
+
+  useLiveSyncRefresh(["doubts", "announcements"], () => {
+    if (selectedBatchId) {
+      return loadData(selectedBatchId, true);
+    }
+  });
 
   const handleUpdateDoubt = async (
     doubtId: string,

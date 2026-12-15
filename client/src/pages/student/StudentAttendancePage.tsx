@@ -6,6 +6,7 @@ import {
   getStudentAttendanceRequest,
   getStudentLeavesRequest,
 } from "../../api/wave2";
+import { useLiveSyncRefresh } from "../../context/LiveSyncContext";
 import {
   AttendanceStatus,
   LeaveRequestItem,
@@ -43,8 +44,10 @@ export function StudentAttendancePage() {
   const [submitting, setSubmitting] = useState(false);
   const [leaveSuccess, setLeaveSuccess] = useState<string | null>(null);
 
-  const loadAll = useCallback(async () => {
-    setLoading(true);
+  const loadAll = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+    }
     setError(null);
     try {
       const [attRes, leavesRes] = await Promise.all([
@@ -62,8 +65,10 @@ export function StudentAttendancePage() {
   }, []);
 
   useEffect(() => {
-    void loadAll();
+    void loadAll(false);
   }, [loadAll]);
+
+  useLiveSyncRefresh(["attendance"], () => loadAll(true));
 
   const handleApplyLeave = async (e: React.FormEvent) => {
     e.preventDefault();

@@ -16,6 +16,7 @@ import {
   updateChecklistItemRequest,
 } from "../../api/student";
 import { useAuth } from "../../context/AuthContext";
+import { useLiveSyncRefresh } from "../../context/LiveSyncContext";
 import {
   ChecklistStatus,
   StudentChecklistItem,
@@ -40,8 +41,10 @@ export function StudentReadinessPage() {
   const [helpDrafts, setHelpDrafts] = useState<Record<string, string>>({});
   const [openHelpItemId, setOpenHelpItemId] = useState<string | null>(null);
 
-  const loadData = useCallback(async () => {
-    setLoading(true);
+  const loadData = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+    }
     setError(null);
     try {
       const [checklistData, onboardingData] = await Promise.all([
@@ -65,8 +68,10 @@ export function StudentReadinessPage() {
   }, []);
 
   useEffect(() => {
-    void loadData();
+    void loadData(false);
   }, [loadData]);
+
+  useLiveSyncRefresh(["checklist"], () => loadData(true));
 
   const handleStatusChange = async (
     itemId: string,

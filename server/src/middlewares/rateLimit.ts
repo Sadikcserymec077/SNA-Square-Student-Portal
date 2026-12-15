@@ -5,10 +5,22 @@ export const globalRateLimiter = rateLimit({
   max: 100,
   standardHeaders: true,
   legacyHeaders: false,
-  skip: (req) => req.path === "/api/health",
+  skip: (req) =>
+    req.path === "/api/health" || req.path.startsWith("/api/sync"),
   message: {
     error: "Too many requests from this IP. Please try again later.",
     code: "RATE_LIMIT_EXCEEDED",
+  },
+});
+
+export const syncRateLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 360,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: {
+    error: "Sync polling rate limit reached. Please wait a moment.",
+    code: "SYNC_RATE_LIMIT_EXCEEDED",
   },
 });
 

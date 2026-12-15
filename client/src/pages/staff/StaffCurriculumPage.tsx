@@ -27,6 +27,7 @@ import {
   updateModuleRequest,
 } from "../../api/curriculum";
 import { listStaffBatchesRequest } from "../../api/staff";
+import { useLiveSyncRefresh } from "../../context/LiveSyncContext";
 import {
   Batch,
   LiveSessionStatus,
@@ -119,9 +120,11 @@ export function StaffCurriculumPage() {
       .finally(() => setLoadingBatches(false));
   }, []);
 
-  const loadBatchContent = useCallback(async (batchId: string) => {
+  const loadBatchContent = useCallback(async (batchId: string, silent = false) => {
     if (!batchId) return;
-    setLoadingData(true);
+    if (!silent) {
+      setLoadingData(true);
+    }
     setError(null);
     try {
       const [currData, sessData] = await Promise.all([
@@ -140,9 +143,15 @@ export function StaffCurriculumPage() {
 
   useEffect(() => {
     if (selectedBatchId) {
-      void loadBatchContent(selectedBatchId);
+      void loadBatchContent(selectedBatchId, false);
     }
   }, [selectedBatchId, loadBatchContent]);
+
+  useLiveSyncRefresh(["curriculum", "liveSessions"], () => {
+    if (selectedBatchId) {
+      return loadBatchContent(selectedBatchId, true);
+    }
+  });
 
   const allLessonsFlat = useMemo(
     () =>

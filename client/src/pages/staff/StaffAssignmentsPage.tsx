@@ -29,6 +29,7 @@ import { gradeSubmissionRequest } from "../../api/wave2";
 import { getStaffCurriculumRequest } from "../../api/curriculum";
 import { listStaffBatchesRequest } from "../../api/staff";
 import { MarkdownContent } from "../../components/MarkdownContent";
+import { useLiveSyncRefresh } from "../../context/LiveSyncContext";
 import {
   AssignmentType,
   Batch,
@@ -109,33 +110,48 @@ export function StaffAssignmentsPage() {
       .finally(() => setLoadingBatches(false));
   }, []);
 
-  const loadBatchAssignments = useCallback(async (batchId: string) => {
-    if (!batchId) return;
-    setLoadingData(true);
-    setError(null);
-    setOrgNotice(null);
-    try {
-      const [assignRes, currRes] = await Promise.all([
-        listStaffAssignmentsRequest(batchId),
-        getStaffCurriculumRequest(batchId),
-      ]);
-      setAssignments(assignRes.assignments);
-      setSavedGithubOrg(assignRes.batch.githubOrgName);
-      setGithubOrgInput(assignRes.batch.githubOrgName ?? "");
-      setModules(currRes.modules);
-    } catch {
-      setError("Unable to load assignments for this batch.");
-    } finally {
-      setLoadingData(false);
-    }
-  }, []);
+  const loadBatchAssignments = useCallback(
+    async (batchId: string, silent = false) => {
+      if (!batchId) return;
+      if (!silent) {
+        setLoadingData(true);
+      }
+      setError(null);
+      if (!silent) {
+        setOrgNotice(null);
+      }
+      try {
+        const [assignRes, currRes] = await Promise.all([
+          listStaffAssignmentsRequest(batchId),
+          getStaffCurriculumRequest(batchId),
+        ]);
+        setAssignments(assignRes.assignments);
+        setSavedGithubOrg(assignRes.batch.githubOrgName);
+        if (!silent) {
+          setGithubOrgInput(assignRes.batch.githubOrgName ?? "");
+        }
+        setModules(currRes.modules);
+      } catch {
+        setError("Unable to load assignments for this batch.");
+      } finally {
+        setLoadingData(false);
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     if (selectedBatchId) {
       setViewingAssignment(null);
-      void loadBatchAssignments(selectedBatchId);
+      void loadBatchAssignments(selectedBatchId, false);
     }
   }, [selectedBatchId, loadBatchAssignments]);
+
+  useLiveSyncRefresh(["assignments", "curriculum"], () => {
+    if (selectedBatchId) {
+      return loadBatchAssignments(selectedBatchId, true);
+    }
+  });
 
   const handleSaveGithubOrg = async (e: React.FormEvent) => {
     e.preventDefault();

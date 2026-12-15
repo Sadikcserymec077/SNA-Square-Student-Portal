@@ -2,6 +2,7 @@ import { LiveSessionStatus, Prisma, Role } from "@prisma/client";
 import { prisma } from "../config/prisma";
 import { logAuditEvent, RequestMeta } from "../utils/audit";
 import { AppError } from "../utils/errors";
+import { notifyBatchLiveSession } from "./liveReminder.service";
 import {
   CreateLessonInput,
   CreateLiveSessionInput,
@@ -920,7 +921,15 @@ export async function createLiveSession(
         ? actor.id
         : null;
 
-  return prisma.$transaction(async (tx) => {
+  const requestedStatus = input.status ?? LiveSessionStatus.SCHEDULED;
+  const startsWithin20Min =
+    input.scheduledAt.getTime() - Date.now() <= 20 * 60 * 1000 &&
+    input.scheduledAt.getTime() - Date.now() >= -5 * 60 * 1000;
+  const markReminderImmediately =
+    requestedStatus === LiveSessionStatus.LIVE ||
+    (requestedStatus === LiveSessionStatus.SCHEDULED && startsWithin20Min);
+
+  const createdSession = await prisma.$transaction(async (tx) => {
     const session = await tx.liveSession.create({
       data: {
         batchId,
@@ -932,7 +941,8 @@ export async function createLiveSession(
         durationMinutes: input.durationMinutes,
         meetingUrl: input.meetingUrl,
         recordingUrl: input.recordingUrl ?? null,
-        status: input.status ?? LiveSessionStatus.SCHEDULED,
+        status: requestedStatus,
+        reminderSentAt: markReminderImmediately ? new Date() : null,
       },
       select: {
         id: true,
@@ -973,6 +983,17 @@ export async function createLiveSession(
 
     return session;
   });
+
+  if (createdSession.status === LiveSessionStatus.LIVE) {
+    void notifyBatchLiveSession(createdSession.id, "LIVE_NOW");
+  } else if (createdSession.status === LiveSessionStatus.SCHEDULED) {
+    void notifyBatchLiveSession(
+      createdSession.id,
+      startsWithin20Min ? "STARTING_SOON" : "SCHEDULED"
+    );
+  }
+
+  return createdSession;
 }
 
 export async function updateLiveSession(
@@ -1018,7 +1039,11 @@ export async function updateLiveSession(
     }
   }
 
-  return prisma.$transaction(async (tx) => {
+  const rescheduledFurtherOut =
+    input.scheduledAt !== undefined &&
+    input.scheduledAt.getTime() - Date.now() > 25 * 60 * 1000;
+
+  const updatedSession = await prisma.$transaction(async (tx) => {
     const updated = await tx.liveSession.update({
       where: { id: sessionId },
       data: {
@@ -1029,6 +1054,7 @@ export async function updateLiveSession(
         ...(input.scheduledAt !== undefined
           ? { scheduledAt: input.scheduledAt }
           : {}),
+        ...(rescheduledFurtherOut ? { reminderSentAt: null } : {}),
         ...(input.durationMinutes !== undefined
           ? { durationMinutes: input.durationMinutes }
           : {}),
@@ -1095,6 +1121,15 @@ export async function updateLiveSession(
 
     return updated;
   });
+
+  if (
+    existing.status !== LiveSessionStatus.LIVE &&
+    updatedSession.status === LiveSessionStatus.LIVE
+  ) {
+    void notifyBatchLiveSession(updatedSession.id, "LIVE_NOW");
+  }
+
+  return updatedSession;
 }
 
 export async function deleteLiveSession(

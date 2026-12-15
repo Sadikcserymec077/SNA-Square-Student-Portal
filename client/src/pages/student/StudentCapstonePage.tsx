@@ -16,6 +16,7 @@ import {
   getStudentVivaSlotsRequest,
   toggleStudentSquadMilestoneRequest,
 } from "../../api/wave3";
+import { useLiveSyncRefresh } from "../../context/LiveSyncContext";
 import {
   StudentOpenVivaSlot,
   StudentSquadData,
@@ -33,8 +34,10 @@ export function StudentCapstonePage() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
-  const loadAll = useCallback(async () => {
-    setLoading(true);
+  const loadAll = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+    }
     setError(null);
     try {
       const [vivaRes, squadRes] = await Promise.all([
@@ -52,8 +55,10 @@ export function StudentCapstonePage() {
   }, []);
 
   useEffect(() => {
-    void loadAll();
+    void loadAll(false);
   }, [loadAll]);
+
+  useLiveSyncRefresh(["capstone"], () => loadAll(true));
 
   const handleBookSlot = async (slotId: string) => {
     setBusy(true);

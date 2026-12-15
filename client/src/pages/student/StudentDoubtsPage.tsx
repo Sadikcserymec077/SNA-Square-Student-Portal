@@ -19,6 +19,7 @@ import {
   getStudentDoubtsRequest,
   getStudentFaqsRequest,
 } from "../../api/wave2";
+import { useLiveSyncRefresh } from "../../context/LiveSyncContext";
 import {
   BatchFaqItem,
   DoubtTicketItem,
@@ -48,8 +49,10 @@ export function StudentDoubtsPage() {
   // FAQ search
   const [faqSearch, setFaqSearch] = useState("");
 
-  const loadAll = useCallback(async () => {
-    setLoading(true);
+  const loadAll = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+    }
     setError(null);
     try {
       const [doubtsRes, faqsRes, currRes] = await Promise.all([
@@ -68,8 +71,10 @@ export function StudentDoubtsPage() {
   }, []);
 
   useEffect(() => {
-    void loadAll();
+    void loadAll(false);
   }, [loadAll]);
+
+  useLiveSyncRefresh(["doubts", "curriculum"], () => loadAll(true));
 
   const handleUploadScreenshot = async (file: File | undefined) => {
     if (!file) return;

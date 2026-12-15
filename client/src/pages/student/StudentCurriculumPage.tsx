@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import {
   BookOpen,
+  Calendar,
   CheckCircle2,
   ChevronDown,
   ChevronRight,
@@ -10,13 +11,21 @@ import {
   Link as LinkIcon,
   PlayCircle,
   Presentation,
+  Radio,
+  Video,
 } from "lucide-react";
 import {
   getStudentCurriculumRequest,
+  getStudentLiveSessionsRequest,
   toggleLessonCompleteRequest,
 } from "../../api/curriculum";
-import { StudentCurriculumModule, StudentLesson } from "../../types/auth";
-import { getSafeVideoEmbed } from "../../utils/videoEmbed";
+import { useLiveSyncRefresh } from "../../context/LiveSyncContext";
+import {
+  StudentCurriculumModule,
+  StudentLesson,
+  StudentLiveSession,
+} from "../../types/auth";
+import { formatIstDateTime, getSafeVideoEmbed } from "../../utils/videoEmbed";
 
 const MONTH_TABS = [
   { month: 1, label: "Month 1: AI Web Dev" },
@@ -38,17 +47,36 @@ export function StudentCurriculumPage() {
   const [selectedLesson, setSelectedLesson] = useState<StudentLesson | null>(
     null
   );
+  const [liveSessions, setLiveSessions] = useState<StudentLiveSession[]>([]);
   const [loading, setLoading] = useState(true);
   const [togglingId, setTogglingId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
 
-  const loadCurriculum = useCallback(async () => {
-    setLoading(true);
+  const loadCurriculum = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+    }
     setError(null);
     try {
-      const data = await getStudentCurriculumRequest();
+      const [data, liveRes] = await Promise.all([
+        getStudentCurriculumRequest(),
+        getStudentLiveSessionsRequest(),
+      ]);
       setModules(data.modules);
       setSummary(data.summary);
+      const upcomingMap = new Map<string, StudentLiveSession>();
+      for (const candidate of [
+        liveRes.todaySession,
+        liveRes.nextUpcomingSession,
+      ]) {
+        if (
+          candidate &&
+          (candidate.status === "LIVE" || candidate.status === "SCHEDULED")
+        ) {
+          upcomingMap.set(candidate.id, candidate);
+        }
+      }
+      setLiveSessions(Array.from(upcomingMap.values()));
 
       if (data.modules.length > 0) {
         setExpandedWeekIds((prev) => {
@@ -74,8 +102,12 @@ export function StudentCurriculumPage() {
   }, []);
 
   useEffect(() => {
-    void loadCurriculum();
+    void loadCurriculum(false);
   }, [loadCurriculum]);
+
+  useLiveSyncRefresh(["curriculum", "liveSessions"], () =>
+    loadCurriculum(true)
+  );
 
   const monthModules = useMemo(
     () => modules.filter((m) => m.monthNumber === activeMonth),
@@ -169,6 +201,49 @@ export function StudentCurriculumPage() {
       {error && (
         <div className="rounded-lg border border-rose-200 bg-rose-50 px-4 py-3 text-sm text-rose-700">
           {error}
+        </div>
+      )}
+
+      {liveSessions.length > 0 && (
+        <div className="rounded-xl border border-blue-200 bg-blue-50/60 p-4">
+          <div className="mb-2.5 flex items-center gap-2 text-xs font-semibold uppercase tracking-wider text-[#1D4ED8]">
+            <Calendar className="h-3.5 w-3.5" />
+            <span>Scheduled &amp; Live Classes</span>
+          </div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+            {liveSessions.slice(0, 4).map((session) => (
+              <div
+                key={session.id}
+                className="flex items-center justify-between gap-3 rounded-lg border border-blue-100 bg-white px-3.5 py-2.5 shadow-xs"
+              >
+                <div className="min-w-0">
+                  <div className="flex items-center gap-2">
+                    {session.status === "LIVE" && (
+                      <span className="inline-flex items-center gap-1 rounded-full bg-emerald-100 px-2 py-0.5 text-[10px] font-semibold text-emerald-800">
+                        <Radio className="h-3 w-3 animate-pulse" />
+                        Live Now
+                      </span>
+                    )}
+                    <span className="truncate text-sm font-semibold text-slate-900">
+                      {session.title}
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-xs text-slate-600">
+                    {formatIstDateTime(session.scheduledAt)} ({session.durationMinutes} mins)
+                  </p>
+                </div>
+                <a
+                  href={session.meetingUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex shrink-0 items-center gap-1.5 rounded-lg bg-[#1D4ED8] px-3 py-1.5 text-xs font-semibold text-white hover:bg-[#2563EB]"
+                >
+                  <Video className="h-3.5 w-3.5" />
+                  <span>Join</span>
+                </a>
+              </div>
+            ))}
+          </div>
         </div>
       )}
 

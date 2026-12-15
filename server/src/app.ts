@@ -17,6 +17,7 @@ import filesRoutes from "./routes/files.routes";
 import onboardingRoutes from "./routes/onboarding.routes";
 import publicRoutes from "./routes/public.routes";
 import staffRoutes from "./routes/staff.routes";
+import syncRoutes from "./routes/sync.routes";
 import wave2StaffRoutes from "./routes/wave2.staff.routes";
 import wave2StudentRoutes from "./routes/wave2.student.routes";
 import wave3AdminRoutes from "./routes/wave3.admin.routes";
@@ -81,6 +82,7 @@ export function createApp() {
   app.use("/api", requireAuth, requirePasswordChanged);
 
   // Role-protected routes
+  app.use("/api/sync", syncRoutes);
   app.use("/api/admin", adminRoutes);
   app.use("/api/admin", wave3AdminRoutes);
   app.use("/api/files", filesRoutes);

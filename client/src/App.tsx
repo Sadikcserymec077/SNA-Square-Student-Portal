@@ -3,6 +3,7 @@ import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 import { AppShell } from "./components/AppShell";
 import { ProtectedRoute } from "./components/ProtectedRoute";
 import { AuthProvider } from "./context/AuthContext";
+import { LiveSyncProvider } from "./context/LiveSyncContext";
 import { ForceChangePasswordPage } from "./pages/ForceChangePasswordPage";
 import { HomePage } from "./pages/HomePage";
 import { LoginPage } from "./pages/LoginPage";
@@ -34,7 +35,8 @@ export function App() {
   return (
     <MotionConfig reducedMotion="user">
       <AuthProvider>
-        <BrowserRouter>
+        <LiveSyncProvider>
+          <BrowserRouter>
           <Routes>
             <Route path="/" element={<HomePage />} />
             <Route path="/login" element={<LoginPage />} />
@@ -159,6 +161,7 @@ export function App() {
           <Route path="*" element={<Navigate to="/" replace />} />
         </Routes>
       </BrowserRouter>
+      </LiveSyncProvider>
     </AuthProvider>
     </MotionConfig>
   );

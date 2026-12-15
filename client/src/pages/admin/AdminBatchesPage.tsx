@@ -12,6 +12,7 @@ import {
 } from "lucide-react";
 import { Link } from "react-router-dom";
 import { createBatchRequest, listBatchesRequest } from "../../api/admin";
+import { useLiveSyncRefresh } from "../../context/LiveSyncContext";
 import { Batch, BatchStatus } from "../../types/auth";
 
 const STATUS_BADGE: Record<BatchStatus, string> = {
@@ -35,8 +36,10 @@ export function AdminBatchesPage() {
   const [formError, setFormError] = useState<string | null>(null);
   const [formSuccess, setFormSuccess] = useState<string | null>(null);
 
-  const loadBatches = useCallback(async () => {
-    setLoading(true);
+  const loadBatches = useCallback(async (silent = false) => {
+    if (!silent) {
+      setLoading(true);
+    }
     setError(null);
     try {
       const data = await listBatchesRequest();
@@ -49,8 +52,10 @@ export function AdminBatchesPage() {
   }, []);
 
   useEffect(() => {
-    void loadBatches();
+    void loadBatches(false);
   }, [loadBatches]);
+
+  useLiveSyncRefresh(["batches"], () => loadBatches(true));
 
   const handleCopyId = async (id: string) => {
     try {

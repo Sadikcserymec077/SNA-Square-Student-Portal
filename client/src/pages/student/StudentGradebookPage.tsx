@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Award, CheckCircle2, ClipboardCheck, ExternalLink, Mic, X } from "lucide-react";
 import { getStudentGradebookRequest } from "../../api/wave2";
 import {
   getStudentPracticalTestsRequest,
   getStudentVivaSlotsRequest,
 } from "../../api/wave3";
+import { useLiveSyncRefresh } from "../../context/LiveSyncContext";
 import {
   StudentGradebookItem,
   StudentGradebookResponse,
@@ -29,20 +30,28 @@ export function StudentGradebookPage() {
   const [selectedItem, setSelectedItem] =
     useState<StudentGradebookItem | null>(null);
 
-  useEffect(() => {
-    Promise.all([
-      getStudentGradebookRequest(),
-      getStudentPracticalTestsRequest(),
-      getStudentVivaSlotsRequest(),
-    ])
-      .then(([gradeRes, testsRes, vivaRes]) => {
-        setData(gradeRes);
-        setPracticalTests(testsRes);
-        setVivaBooking(vivaRes.myBooking);
-      })
-      .catch(() => setError("Unable to load your gradebook right now."))
-      .finally(() => setLoading(false));
+  const loadGradebook = useCallback(async () => {
+    try {
+      const [gradeRes, testsRes, vivaRes] = await Promise.all([
+        getStudentGradebookRequest(),
+        getStudentPracticalTestsRequest(),
+        getStudentVivaSlotsRequest(),
+      ]);
+      setData(gradeRes);
+      setPracticalTests(testsRes);
+      setVivaBooking(vivaRes.myBooking);
+    } catch {
+      setError("Unable to load your gradebook right now.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void loadGradebook();
+  }, [loadGradebook]);
+
+  useLiveSyncRefresh(["assignments", "capstone"], loadGradebook);
 
   return (
     <div className="space-y-6">

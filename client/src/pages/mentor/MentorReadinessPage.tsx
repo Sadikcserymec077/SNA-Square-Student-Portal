@@ -1,10 +1,11 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { RefreshCw } from "lucide-react";
 import {
   getBatchReadinessRequest,
   listStaffBatchesRequest,
 } from "../../api/staff";
 import { BatchReadinessView } from "../../components/BatchReadinessView";
+import { useLiveSyncRefresh } from "../../context/LiveSyncContext";
 import { Batch, BatchReadinessResponse } from "../../types/auth";
 
 export function MentorReadinessPage() {
@@ -31,25 +32,36 @@ export function MentorReadinessPage() {
       .finally(() => setLoadingBatches(false));
   }, []);
 
-  const loadReadiness = async (batchId: string) => {
-    if (!batchId) return;
-    setLoadingReadiness(true);
-    setError(null);
-    try {
-      const data = await getBatchReadinessRequest(batchId);
-      setReadiness(data);
-    } catch {
-      setError("Unable to load readiness details for this batch.");
-    } finally {
-      setLoadingReadiness(false);
-    }
-  };
+  const loadReadiness = useCallback(
+    async (batchId: string, silent = false) => {
+      if (!batchId) return;
+      if (!silent) {
+        setLoadingReadiness(true);
+      }
+      setError(null);
+      try {
+        const data = await getBatchReadinessRequest(batchId);
+        setReadiness(data);
+      } catch {
+        setError("Unable to load readiness details for this batch.");
+      } finally {
+        setLoadingReadiness(false);
+      }
+    },
+    []
+  );
 
   useEffect(() => {
     if (selectedBatchId) {
-      void loadReadiness(selectedBatchId);
+      void loadReadiness(selectedBatchId, false);
     }
-  }, [selectedBatchId]);
+  }, [selectedBatchId, loadReadiness]);
+
+  useLiveSyncRefresh(["checklist", "batches"], () => {
+    if (selectedBatchId) {
+      return loadReadiness(selectedBatchId, true);
+    }
+  });
 
   return (
     <div className="space-y-6">

@@ -727,3 +727,42 @@ export interface PublicVerifiedCredential {
   issuedAt: string;
   isValid: boolean;
 }
+
+export type SyncDomain =
+  | "batches"
+  | "liveSessions"
+  | "curriculum"
+  | "assignments"
+  | "announcements"
+  | "attendance"
+  | "doubts"
+  | "checklist"
+  | "capstone";
+
+export interface SyncHighlightSession {
+  id: string;
+  title: string;
+  batchCode: string;
+  scheduledAt: string;
+  durationMinutes: number;
+  meetingUrl: string;
+  status: LiveSessionStatus;
+  mentorName: string | null;
+}
+
+export interface SyncUpdateItem {
+  id: string;
+  domain: SyncDomain;
+  title: string;
+  detail: string;
+  at: string;
+  href: string;
+}
+
+export interface LiveSyncPulseResponse {
+  revision: string;
+  serverTime: string;
+  domains: Record<SyncDomain, string>;
+  liveClassHighlight: SyncHighlightSession | null;
+  recentUpdates: SyncUpdateItem[];
+}

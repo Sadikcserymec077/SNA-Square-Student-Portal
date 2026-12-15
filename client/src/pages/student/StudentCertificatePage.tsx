@@ -1,7 +1,8 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { Award, CheckCircle2, Download, ExternalLink } from "lucide-react";
 import { Link } from "react-router-dom";
 import { getStudentCertificateRequest } from "../../api/wave3";
+import { useLiveSyncRefresh } from "../../context/LiveSyncContext";
 import { StudentCertificateResponse } from "../../types/auth";
 import { formatIstDateTime } from "../../utils/videoEmbed";
 
@@ -10,12 +11,25 @@ export function StudentCertificatePage() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
-  useEffect(() => {
-    getStudentCertificateRequest()
-      .then((res) => setData(res))
-      .catch(() => setError("Unable to load certificate status."))
-      .finally(() => setLoading(false));
+  const loadCertificate = useCallback(async () => {
+    try {
+      const res = await getStudentCertificateRequest();
+      setData(res);
+    } catch {
+      setError("Unable to load certificate status.");
+    } finally {
+      setLoading(false);
+    }
   }, []);
+
+  useEffect(() => {
+    void loadCertificate();
+  }, [loadCertificate]);
+
+  useLiveSyncRefresh(
+    ["capstone", "attendance", "assignments"],
+    loadCertificate
+  );
 
   const apiBase = import.meta.env.VITE_API_BASE_URL || "/api";
 

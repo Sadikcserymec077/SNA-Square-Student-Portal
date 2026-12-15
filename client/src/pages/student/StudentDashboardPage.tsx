@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { motion } from "framer-motion";
 import {
   ArrowRight,
@@ -35,6 +35,7 @@ import {
   getStudentChecklistRequest,
 } from "../../api/student";
 import { useAuth } from "../../context/AuthContext";
+import { useLiveSyncRefresh } from "../../context/LiveSyncContext";
 import {
   AnnouncementItem,
   StudentAssignmentItem,
@@ -78,55 +79,68 @@ export function StudentDashboardPage() {
   const [activeRecordingSession, setActiveRecordingSession] =
     useState<StudentLiveSession | null>(null);
 
-  useEffect(() => {
-    Promise.all([
-      getStudentChecklistRequest(),
-      getOnboardingRequest(),
-      getStudentCurriculumRequest(),
-      getStudentLiveSessionsRequest(),
-      getStudentAssignmentsRequest(),
-      getStudentEligibilityRequest(),
-      getStudentAnnouncementsRequest(),
-    ])
-      .then(
-        ([
-          checklistRes,
-          profileRes,
-          curriculumRes,
-          liveRes,
-          assignmentsRes,
-          eligibilityRes,
-          announcementsRes,
-        ]) => {
-          setChecklistCompleted(checklistRes.summary.completedCount);
-          setChecklistTotal(checklistRes.summary.totalCount);
-          setChecklistPct(checklistRes.summary.completionPercentage);
+  const loadDashboard = useCallback(async () => {
+    try {
+      const [
+        checklistRes,
+        profileRes,
+        curriculumRes,
+        liveRes,
+        assignmentsRes,
+        eligibilityRes,
+        announcementsRes,
+      ] = await Promise.all([
+        getStudentChecklistRequest(),
+        getOnboardingRequest(),
+        getStudentCurriculumRequest(),
+        getStudentLiveSessionsRequest(),
+        getStudentAssignmentsRequest(),
+        getStudentEligibilityRequest(),
+        getStudentAnnouncementsRequest(),
+      ]);
 
-          setProfile(profileRes);
+      setChecklistCompleted(checklistRes.summary.completedCount);
+      setChecklistTotal(checklistRes.summary.totalCount);
+      setChecklistPct(checklistRes.summary.completionPercentage);
 
-          setCourseCompleted(curriculumRes.summary.completedLessons);
-          setCourseTotal(curriculumRes.summary.totalPublishedLessons);
-          setCoursePct(curriculumRes.summary.progressPercent);
+      setProfile(profileRes);
 
-          setTodaySession(liveRes.todaySession);
-          setNextUpcomingSession(liveRes.nextUpcomingSession);
-          setRecentRecordings(liveRes.recentRecordings);
+      setCourseCompleted(curriculumRes.summary.completedLessons);
+      setCourseTotal(curriculumRes.summary.totalPublishedLessons);
+      setCoursePct(curriculumRes.summary.progressPercent);
 
-          const pendingOrNeedsChange = assignmentsRes.assignments
-            .filter(
-              (a) =>
-                !a.submission || a.submission.status === "CHANGES_REQUESTED"
-            )
-            .slice(0, 3);
-          setUpcomingAssignments(pendingOrNeedsChange);
-          setEligibility(eligibilityRes);
-          setAnnouncements(announcementsRes.slice(0, 4));
-        }
-      )
-      .catch(() => {
-        // Ignore transient dashboard preload failures
-      });
+      setTodaySession(liveRes.todaySession);
+      setNextUpcomingSession(liveRes.nextUpcomingSession);
+      setRecentRecordings(liveRes.recentRecordings);
+
+      const pendingOrNeedsChange = assignmentsRes.assignments
+        .filter(
+          (a) => !a.submission || a.submission.status === "CHANGES_REQUESTED"
+        )
+        .slice(0, 3);
+      setUpcomingAssignments(pendingOrNeedsChange);
+      setEligibility(eligibilityRes);
+      setAnnouncements(announcementsRes.slice(0, 4));
+    } catch {
+      // Ignore transient dashboard preload failures
+    }
   }, []);
+
+  useEffect(() => {
+    void loadDashboard();
+  }, [loadDashboard]);
+
+  useLiveSyncRefresh(
+    [
+      "liveSessions",
+      "curriculum",
+      "assignments",
+      "announcements",
+      "attendance",
+      "checklist",
+    ],
+    loadDashboard
+  );
 
   const firstName = user?.fullName.trim().split(/\s+/)[0] || "Intern";
   const heroSession = todaySession ?? nextUpcomingSession;

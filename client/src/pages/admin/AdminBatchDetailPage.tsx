@@ -18,6 +18,7 @@ import {
 } from "../../api/admin";
 import { getBatchReadinessRequest } from "../../api/staff";
 import { BatchReadinessView } from "../../components/BatchReadinessView";
+import { useLiveSyncRefresh } from "../../context/LiveSyncContext";
 import {
   BatchReadinessResponse,
   MentorSummary,
@@ -40,36 +41,45 @@ export function AdminBatchDetailPage() {
   const [error, setError] = useState<string | null>(null);
   const [actionBusy, setActionBusy] = useState(false);
 
-  const loadAll = useCallback(async () => {
-    if (!batchId) return;
-    setLoading(true);
-    setError(null);
-    try {
-      const [readinessData, batchMentorsData, allMentorsData] =
-        await Promise.all([
-          getBatchReadinessRequest(batchId),
-          listBatchMentorsRequest(batchId),
-          listMentorsRequest(),
-        ]);
-      setReadiness(readinessData);
-      setAssignedMentors(batchMentorsData);
-      setAllMentors(allMentorsData);
+  const loadAll = useCallback(
+    async (silent = false) => {
+      if (!batchId) return;
+      if (!silent) {
+        setLoading(true);
+      }
+      setError(null);
+      try {
+        const [readinessData, batchMentorsData, allMentorsData] =
+          await Promise.all([
+            getBatchReadinessRequest(batchId),
+            listBatchMentorsRequest(batchId),
+            listMentorsRequest(),
+          ]);
+        setReadiness(readinessData);
+        setAssignedMentors(batchMentorsData);
+        setAllMentors(allMentorsData);
 
-      const assignedSet = new Set(batchMentorsData.map((m) => m.id));
-      const firstUnassigned = allMentorsData.find(
-        (m) => !assignedSet.has(m.id)
-      );
-      setSelectedMentorId(firstUnassigned?.id ?? "");
-    } catch {
-      setError("Failed to load batch details.");
-    } finally {
-      setLoading(false);
-    }
-  }, [batchId]);
+        if (!silent) {
+          const assignedSet = new Set(batchMentorsData.map((m) => m.id));
+          const firstUnassigned = allMentorsData.find(
+            (m) => !assignedSet.has(m.id)
+          );
+          setSelectedMentorId(firstUnassigned?.id ?? "");
+        }
+      } catch {
+        setError("Failed to load batch details.");
+      } finally {
+        setLoading(false);
+      }
+    },
+    [batchId]
+  );
 
   useEffect(() => {
-    void loadAll();
+    void loadAll(false);
   }, [loadAll]);
+
+  useLiveSyncRefresh(["checklist", "batches"], () => loadAll(true));
 
   const handleAssignMentor = async () => {
     if (!batchId || !selectedMentorId) return;

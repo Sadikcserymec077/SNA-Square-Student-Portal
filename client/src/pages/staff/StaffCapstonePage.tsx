@@ -26,6 +26,7 @@ import {
   updateStaffSquadRequest,
 } from "../../api/wave3";
 import { useAuth } from "../../context/AuthContext";
+import { useLiveSyncRefresh } from "../../context/LiveSyncContext";
 import {
   Batch,
   BatchStudentRosterItem,
@@ -114,9 +115,11 @@ export function StaffCapstonePage() {
   }, []);
 
   const loadData = useCallback(
-    async (batchId: string) => {
+    async (batchId: string, silent = false) => {
       if (!batchId) return;
-      setLoadingData(true);
+      if (!silent) {
+        setLoadingData(true);
+      }
       setError(null);
       try {
         const [testsRes, slotsRes, squadsRes] = await Promise.all([
@@ -164,9 +167,15 @@ export function StaffCapstonePage() {
 
   useEffect(() => {
     if (selectedBatchId) {
-      void loadData(selectedBatchId);
+      void loadData(selectedBatchId, false);
     }
   }, [selectedBatchId, loadData]);
+
+  useLiveSyncRefresh(["capstone", "batches"], () => {
+    if (selectedBatchId) {
+      return loadData(selectedBatchId, true);
+    }
+  });
 
   const handleCreateTest = async (e: React.FormEvent) => {
     e.preventDefault();

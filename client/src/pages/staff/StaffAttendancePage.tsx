@@ -7,6 +7,7 @@ import {
   markStaffBatchAttendanceRequest,
   reviewLeaveRequest,
 } from "../../api/wave2";
+import { useLiveSyncRefresh } from "../../context/LiveSyncContext";
 import {
   AttendanceStatus,
   Batch,
@@ -58,23 +59,27 @@ export function StaffAttendancePage() {
   }, []);
 
   const loadData = useCallback(
-    async (batchId: string, date: string) => {
+    async (batchId: string, date: string, silent = false) => {
       if (!batchId) return;
-      setLoadingData(true);
+      if (!silent) {
+        setLoadingData(true);
+        setSaveNotice(null);
+      }
       setError(null);
-      setSaveNotice(null);
       try {
         const [attRes, leavesRes] = await Promise.all([
           getStaffBatchAttendanceRequest(batchId, date),
           getStaffBatchLeavesRequest(batchId),
         ]);
         setRows(attRes.students);
-        const initial: Record<string, AttendanceStatus> = {};
-        for (const s of attRes.students) {
-          // Default unmarked students to PRESENT for one-click attendance marking
-          initial[s.studentId] = s.status ?? "PRESENT";
+        if (!silent) {
+          const initial: Record<string, AttendanceStatus> = {};
+          for (const s of attRes.students) {
+            // Default unmarked students to PRESENT for one-click attendance marking
+            initial[s.studentId] = s.status ?? "PRESENT";
+          }
+          setDraftStatuses(initial);
         }
-        setDraftStatuses(initial);
         setLeaves(leavesRes);
       } catch {
         setError("Unable to load attendance and leave records.");
@@ -87,9 +92,15 @@ export function StaffAttendancePage() {
 
   useEffect(() => {
     if (selectedBatchId) {
-      void loadData(selectedBatchId, sessionDate);
+      void loadData(selectedBatchId, sessionDate, false);
     }
   }, [selectedBatchId, sessionDate, loadData]);
+
+  useLiveSyncRefresh(["attendance"], () => {
+    if (selectedBatchId) {
+      return loadData(selectedBatchId, sessionDate, true);
+    }
+  });
 
   const handleSaveAttendance = async () => {
     if (!selectedBatchId || rows.length === 0) return;
