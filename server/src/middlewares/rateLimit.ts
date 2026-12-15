@@ -6,7 +6,9 @@ export const globalRateLimiter = rateLimit({
   standardHeaders: true,
   legacyHeaders: false,
   skip: (req) =>
-    req.path === "/api/health" || req.path.startsWith("/api/sync"),
+    req.path === "/api/health" ||
+    req.path.startsWith("/api/sync") ||
+    req.originalUrl.startsWith("/api/sync"),
   message: {
     error: "Too many requests from this IP. Please try again later.",
     code: "RATE_LIMIT_EXCEEDED",
@@ -15,7 +17,7 @@ export const globalRateLimiter = rateLimit({
 
 export const syncRateLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 360,
+  max: 2000,
   standardHeaders: true,
   legacyHeaders: false,
   message: {

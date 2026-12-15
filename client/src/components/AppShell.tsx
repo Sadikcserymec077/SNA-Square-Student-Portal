@@ -7,6 +7,7 @@ import {
   CalendarCheck,
   CheckSquare,
   ClipboardList,
+  Clock,
   ExternalLink,
   FileSpreadsheet,
   GraduationCap,
@@ -89,10 +90,21 @@ const WORKSPACE_TITLE: Record<Role, string> = {
 function formatSyncTimeLabel(date: Date | null): string {
   if (!date) return "Connecting...";
   const diffSec = Math.max(0, Math.floor((Date.now() - date.getTime()) / 1000));
-  if (diffSec < 10) return "Just now";
   if (diffSec < 60) return `${diffSec}s ago`;
   const diffMin = Math.floor(diffSec / 60);
   return `${diffMin}m ago`;
+}
+
+function formatLiveIstClock(now: Date): string {
+  return (
+    new Intl.DateTimeFormat("en-IN", {
+      timeZone: "Asia/Kolkata",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: true,
+    }).format(now) + " IST"
+  );
 }
 
 function formatIstShort(iso: string): string {
@@ -130,11 +142,11 @@ export function AppShell() {
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [syncMenuOpen, setSyncMenuOpen] = useState(false);
-  const [, setTick] = useState(0);
+  const [now, setNow] = useState<Date>(() => new Date());
   const syncPopoverRef = useRef<HTMLDivElement | null>(null);
 
   useEffect(() => {
-    const id = window.setInterval(() => setTick((t) => t + 1), 15_000);
+    const id = window.setInterval(() => setNow(new Date()), 1_000);
     return () => window.clearInterval(id);
   }, []);
 
@@ -371,6 +383,14 @@ export function AppShell() {
           </div>
 
           <div className="flex items-center gap-2" ref={syncPopoverRef}>
+            <div
+              className="hidden items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono text-xs font-medium text-slate-700 sm:inline-flex"
+              aria-label="Live IST time"
+            >
+              <Clock className="h-3.5 w-3.5 text-[#1D4ED8]" />
+              <span>{formatLiveIstClock(now)}</span>
+            </div>
+
             <div className="relative flex items-center gap-1.5">
               <button
                 type="button"
