@@ -39,6 +39,7 @@ interface LiveSyncContextValue {
   enabled: boolean;
   setEnabled: (next: boolean) => void;
   status: LiveSyncConnectionState;
+  isSyncing: boolean;
   lastSyncedAt: Date | null;
   pulse: LiveSyncPulseResponse | null;
   liveClassHighlight: SyncHighlightSession | null;
@@ -81,6 +82,7 @@ export function LiveSyncProvider({ children }: { children: React.ReactNode }) {
     }
   });
   const [status, setStatus] = useState<LiveSyncConnectionState>("live");
+  const [isSyncing, setIsSyncing] = useState(false);
   const [lastSyncedAt, setLastSyncedAt] = useState<Date | null>(null);
   const [pulse, setPulse] = useState<LiveSyncPulseResponse | null>(null);
   const [unreadCount, setUnreadCount] = useState(0);
@@ -130,6 +132,7 @@ export function LiveSyncProvider({ children }: { children: React.ReactNode }) {
       const suppressToast = Boolean(options?.suppressToast);
       if (!canSync || inFlightRef.current) return;
       inFlightRef.current = true;
+      setIsSyncing(true);
       if (manual) {
         setStatus("syncing");
       }
@@ -204,6 +207,7 @@ export function LiveSyncProvider({ children }: { children: React.ReactNode }) {
         setStatus(enabled ? "reconnecting" : "paused");
       } finally {
         inFlightRef.current = false;
+        setIsSyncing(false);
       }
     },
     [canSync, enabled, showToast, user?.role]
@@ -303,6 +307,7 @@ export function LiveSyncProvider({ children }: { children: React.ReactNode }) {
       enabled,
       setEnabled,
       status,
+      isSyncing,
       lastSyncedAt,
       pulse,
       liveClassHighlight: pulse?.liveClassHighlight ?? null,
@@ -318,6 +323,7 @@ export function LiveSyncProvider({ children }: { children: React.ReactNode }) {
       enabled,
       setEnabled,
       status,
+      isSyncing,
       lastSyncedAt,
       pulse,
       unreadCount,

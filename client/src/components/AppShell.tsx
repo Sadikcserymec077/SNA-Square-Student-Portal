@@ -7,7 +7,6 @@ import {
   CalendarCheck,
   CheckSquare,
   ClipboardList,
-  Clock,
   ExternalLink,
   FileSpreadsheet,
   GraduationCap,
@@ -95,16 +94,14 @@ function formatSyncTimeLabel(date: Date | null): string {
   return `${diffMin}m ago`;
 }
 
-function formatLiveIstClock(now: Date): string {
-  return (
-    new Intl.DateTimeFormat("en-IN", {
-      timeZone: "Asia/Kolkata",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: true,
-    }).format(now) + " IST"
-  );
+function formatSyncClockTime(date: Date): string {
+  return new Intl.DateTimeFormat("en-US", {
+    timeZone: "Asia/Kolkata",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: true,
+  }).format(date);
 }
 
 function formatIstShort(iso: string): string {
@@ -130,6 +127,7 @@ export function AppShell() {
     enabled: liveSyncEnabled,
     setEnabled: setLiveSyncEnabled,
     status: syncStatus,
+    isSyncing,
     lastSyncedAt,
     liveClassHighlight,
     recentUpdates,
@@ -142,13 +140,8 @@ export function AppShell() {
   const navigate = useNavigate();
   const [mobileOpen, setMobileOpen] = useState(false);
   const [syncMenuOpen, setSyncMenuOpen] = useState(false);
-  const [now, setNow] = useState<Date>(() => new Date());
+  const [fallbackTime] = useState<Date>(() => new Date());
   const syncPopoverRef = useRef<HTMLDivElement | null>(null);
-
-  useEffect(() => {
-    const id = window.setInterval(() => setNow(new Date()), 1_000);
-    return () => window.clearInterval(id);
-  }, []);
 
   useEffect(() => {
     if (!syncMenuOpen) return;
@@ -383,69 +376,94 @@ export function AppShell() {
           </div>
 
           <div className="flex items-center gap-2" ref={syncPopoverRef}>
-            <div
-              className="hidden items-center gap-1.5 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 font-mono text-xs font-medium text-slate-700 sm:inline-flex"
-              aria-label="Live IST time"
-            >
-              <Clock className="h-3.5 w-3.5 text-[#1D4ED8]" />
-              <span>{formatLiveIstClock(now)}</span>
-            </div>
-
-            <div className="relative flex items-center gap-1.5">
-              <button
-                type="button"
-                onClick={toggleSyncPopover}
-                aria-expanded={syncMenuOpen}
-                aria-label="Live Sync status and recent updates"
-                className="inline-flex items-center gap-2 rounded-full border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs font-medium text-slate-700 transition-colors hover:border-slate-300 hover:bg-white"
+            <div className="relative flex items-center">
+              <div
+                className={`inline-flex items-center rounded-full border px-3 py-1 text-xs transition-colors ${
+                  syncStatus === "paused"
+                    ? "border-slate-200 bg-slate-50 text-slate-600"
+                    : syncStatus === "reconnecting"
+                      ? "border-amber-200 bg-amber-50/80 text-amber-800"
+                      : "border-emerald-200 bg-emerald-50/80 text-emerald-800"
+                }`}
               >
-                <span className="relative flex h-2 w-2">
-                  {syncStatus === "live" && (
-                    <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
-                  )}
+                <button
+                  type="button"
+                  onClick={toggleSyncPopover}
+                  aria-expanded={syncMenuOpen}
+                  aria-label="Live Sync status and recent updates"
+                  className="inline-flex items-center gap-2 focus:outline-none"
+                >
                   <span
-                    className={`relative inline-flex h-2 w-2 rounded-full ${
-                      syncStatus === "live"
-                        ? "bg-emerald-500"
-                        : syncStatus === "syncing"
-                          ? "bg-blue-500"
+                    className={`relative flex h-4 w-4 items-center justify-center rounded-full ${
+                      syncStatus === "paused"
+                        ? "bg-slate-200/80"
+                        : syncStatus === "reconnecting"
+                          ? "bg-amber-200/80"
+                          : "bg-emerald-200/80"
+                    }`}
+                  >
+                    {syncStatus === "live" && (
+                      <span className="absolute inline-flex h-2.5 w-2.5 animate-ping rounded-full bg-emerald-400 opacity-60" />
+                    )}
+                    <span
+                      className={`relative inline-flex h-2 w-2 rounded-full ${
+                        syncStatus === "paused"
+                          ? "bg-slate-400"
                           : syncStatus === "reconnecting"
                             ? "bg-amber-500"
-                            : "bg-slate-400"
+                            : "bg-emerald-500"
+                      }`}
+                    />
+                  </span>
+
+                  <span className="font-semibold">
+                    {syncStatus === "paused"
+                      ? "Paused"
+                      : syncStatus === "reconnecting"
+                        ? "Offline"
+                        : "Live"}
+                  </span>
+
+                  <span
+                    className={`h-3.5 w-px ${
+                      syncStatus === "paused"
+                        ? "bg-slate-200"
+                        : syncStatus === "reconnecting"
+                          ? "bg-amber-200"
+                          : "bg-emerald-200"
                     }`}
                   />
-                </span>
-                <span>
-                  {syncStatus === "paused"
-                    ? "Sync Paused"
-                    : syncStatus === "reconnecting"
-                      ? "Reconnecting"
-                      : "Live Sync"}
-                </span>
-                <span className="hidden text-[11px] text-slate-400 sm:inline">
-                  • {formatSyncTimeLabel(lastSyncedAt)}
-                </span>
-                {unreadCount > 0 && (
-                  <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#1D4ED8] px-1 text-[10px] font-bold text-white">
-                    {unreadCount}
-                  </span>
-                )}
-              </button>
 
-              <button
-                type="button"
-                onClick={() => void syncNow()}
-                disabled={syncStatus === "syncing"}
-                title="Sync updates now"
-                aria-label="Sync updates now"
-                className="inline-flex h-8 w-8 items-center justify-center rounded-full border border-slate-200 bg-white text-slate-600 transition-colors hover:bg-slate-50 hover:text-slate-900 disabled:opacity-50"
-              >
-                <RefreshCw
-                  className={`h-3.5 w-3.5 ${
-                    syncStatus === "syncing" ? "animate-spin text-[#1D4ED8]" : ""
+                  <span className="font-medium tabular-nums text-slate-600">
+                    {formatSyncClockTime(lastSyncedAt ?? fallbackTime)}
+                  </span>
+
+                  {unreadCount > 0 && (
+                    <span className="inline-flex h-4 min-w-4 items-center justify-center rounded-full bg-[#1D4ED8] px-1 text-[10px] font-bold text-white">
+                      {unreadCount}
+                    </span>
+                  )}
+                </button>
+
+                <button
+                  type="button"
+                  onClick={() => void syncNow()}
+                  disabled={isSyncing}
+                  title="Sync updates now"
+                  aria-label="Sync updates now"
+                  className={`ml-2 inline-flex items-center justify-center rounded-full p-0.5 transition-colors disabled:opacity-60 ${
+                    syncStatus === "paused"
+                      ? "text-slate-500 hover:text-slate-700"
+                      : syncStatus === "reconnecting"
+                        ? "text-amber-600 hover:text-amber-800"
+                        : "text-emerald-600 hover:text-emerald-800"
                   }`}
-                />
-              </button>
+                >
+                  <RefreshCw
+                    className={`h-3.5 w-3.5 ${isSyncing ? "animate-spin" : ""}`}
+                  />
+                </button>
+              </div>
 
               {syncMenuOpen && (
                 <div className="absolute right-0 top-11 z-50 w-80 max-w-[92vw] rounded-xl border border-slate-200 bg-white p-4 shadow-lg">
